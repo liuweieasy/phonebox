@@ -36,3 +36,9 @@ html.pb-no-cq .w-stat.stat-ram .t-label { display: block !important; margin: 0 !
 html.pb-no-cq .w-stat.stat-ram .t-val { display: block !important; line-height: 1 !important; }
 html.pb-no-cq .w-stat.stat-ram .t-val b { font-size: 20px !important; line-height: 20px !important; }
 html.pb-no-cq .w-stat.stat-ram .t-sub { display: block !important; font-size: 7.6px !important; line-height: 9px !important; margin-top: 1px !important; }
+
+
+/* ---- Media card: tap to open linked shortcut; volume drag never turns the page ---- */
+.w-media.media-openable { cursor: pointer; transition: filter .15s ease; }
+.w-media.media-openable.opening { filter: brightness(1.08); }
+.w-media .vol-guard { touch-action: none !important; }

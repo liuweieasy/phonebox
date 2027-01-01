@@ -41,7 +41,7 @@
 | 文件 | 作用 |
 | --- | --- |
 | `gen_cq.py` | 扫描 CSS 的 `@container` 规则，生成供旧版 WebView 使用的 `pb-cq.js` 兼容层 |
-| `patch_assets.py` | 向 `index.html` 引入 `pb-cq.js`/`pb-fixes.css`，并把右上角电源组件美化为红色图标 + 中文“关机 / 长按2秒” |
+| `patch_assets.py` | 向 `index.html` 引入 `pb-cq.js`/`pb-fixes.css`；美化右上角电源组件；让音乐卡片支持点击运行预设快捷键、音量条滑动不翻页 |
 | `pb-cq-template.js` | 容器查询兼容层模板 |
 | `pb-fixes.css` | WebView 88 的动画、布局、紧凑统计卡片、1×3 关机组件样式修复 |
 | `sign_build.py` | 使用你自己的本地密钥重新签名 APK（不包含密钥，密钥需自己保管） |
@@ -83,3 +83,12 @@ python custom/android/sign_build.py --orig 官方.apk --build 解包目录 --out
 - Windows Agent 新增/修改：`AudioBridge.cs`（root+tinycap 手机麦采集 → VB-Cable `CABLE Input`；Windows 端点静音/恢复；默认输出纠正；停止监听流）、`ControlDeck.cs`（`StopListening`、`SetDefaultAudioDevice`）、`Program.cs`（注册服务、`/api/state` 增加 `audioBridge`、`/api/run/audio-ctl`）。默认输出设备名、VB-Cable 端点名按 Windows 通用名称匹配，不含本机密钥或路径。
 - 使用前需安装 VB-Audio Virtual Cable（`CABLE Input` / `CABLE Output`）；在 `config.json` 的 `pages` 中增加 `id="audio"` 页面（`pc-listen` + `html` 组件），并在 `shortcuts` 中增加 `audio-ctl` 占位快捷键，自定义 HTML 的 `phonebox.run` 才会被转发。详细步骤见本机 `音频助手/音频功能说明.md`（未纳入仓库）。
 - 注意：上游 `phoneMic` 要求 Android 11+，小米3 为 Android 7.1.2，因此使用本目录的 `AudioBridge` 方案，且 `phoneMic.enabled` 保持关闭；3.5mm 带麦耳机路由需实物验证。
+
+
+## 五、音乐卡片点击打开软件与音量条优化（2027-01-02）
+
+- 音乐卡片（`media` 小组件）新增选项 `openShortcut`（`type: "shortcut"`，默认空）：在 `config.json` 的对应媒体卡片 `options` 中填入快捷键 `id`（本机填 `"spotify"`，即快捷键“Spotify 音乐”）。点击卡片封面、歌名或空白区域时调用 `POST /api/run/{id}`，与点击快捷键效果一致；播放/切歌/进度条/音量/静音/切播放器按钮保持原功能不变。
+- 没有媒体播放时，卡片标题会显示“点击打开 <快捷键名称>”，副标题“轻触卡片启动电脑端软件”；点击成功提示“已打开 <快捷键名称>”。
+- 音量条：在 `custom/android/pb-fixes.css` 中把 `.w-media .vol-guard` 的 `touch-action` 改为 `none`，触摸拖动/快速横滑音量条只调音量，不再被翻页手势抢走；手机上 250ms 快速滑动实测音量 9→61 且页面留在首页。
+- Android 补丁入口：`custom/android/patch_assets.py` 的 `patch_media_card()` 会为官方 `widgets/basic.js` 写入上述点击逻辑（找不到代码块会报错退出）；`custom/android/pb-fixes.css` 提供样式。APK 重新打包仍使用 `custom/android/gen_cq.py` + `patch_assets.py` + `sign_build.py`。
+- Windows 端 `agent/PhoneBox.Agent/widgets.json` 已给 `media` 小组件增加 `openShortcut` 选项定义（本机已同步到 `%LOCALAPPDATA%\PhoneBox\app\widgets.json`）。
