@@ -40,6 +40,7 @@ public sealed partial class ControlDeck : BackgroundService
     private readonly LinuxSilenceSink _silenceSink;
     private readonly SemaphoreSlim _profiles = new(1, 1);
     private readonly SemaphoreSlim _listeners = new(2, 2);
+    private volatile bool _stopListenRequested;
     private readonly Lock _state = new();
     private DeckAudio? _audio;
     private long _audioAt;
@@ -1058,6 +1059,12 @@ public sealed partial class ControlDeck : BackgroundService
         && PanelWidgets.Find(c, deviceId, widget, MediaWidgetType) is { } media
         && media.Bool("listen") == true && media.Bool("silenceSpeakers") == true;
 
+    /// <summary>停止正在进行的“电脑声音传到手机”流（由手机音频页“仅电脑出声”触发）。</summary>
+    public void StopListening() => _stopListenRequested = true;
+
+    /// <summary>把 Windows 默认播放设备切到 id 对应的端点（音频桥安装 VB-Cable 后用于恢复电脑外放）。</summary>
+    public bool SetDefaultAudioDevice(string id) => _native.DefaultDevice(id);
+
     /// <param name="stillAuthorized">Whether the phone that asked may still use the agent: its key revoked or its Wi-Fi
     /// access turned off ends the capture like the opt-in does (the gate only checked the request when it came in).</param>
     public async Task Listen(string? deviceId, string? widget, HttpResponse response, CancellationToken ct, Func<bool>? stillAuthorized = null)
@@ -1067,10 +1074,11 @@ public sealed partial class ControlDeck : BackgroundService
         var authorized = stillAuthorized ?? (() => true);
         if (!MayListen(initial, deviceId, widget) || !authorized()) { response.StatusCode = 403; return; }
         if (!await _listeners.WaitAsync(0, ct)) { response.StatusCode = 429; return; }
+        _stopListenRequested = false;
         // only Windows picks an output: elsewhere the setting is not read, and the default output is captured
         var device = ChosenOutput(initial);
         var silence = SilenceSpeakersWanted(initial, deviceId, widget);
-        bool StillWanted() { var now = _config.Get(); return MayListen(now, deviceId, widget) && ChosenOutput(now) == device && SilenceSpeakersWanted(now, deviceId, widget) == silence; }
+        bool StillWanted() { var now = _config.Get(); return !_stopListenRequested && MayListen(now, deviceId, widget) && ChosenOutput(now) == device && SilenceSpeakersWanted(now, deviceId, widget) == silence; }
         // turning the opt-in off, removing the widget, toggling silenceSpeakers, choosing another output or revoking the
         // phone's access ends the capture within a second
         using var listening = CancellationTokenSource.CreateLinkedTokenSource(ct);

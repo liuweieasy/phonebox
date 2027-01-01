@@ -270,6 +270,8 @@ AddMonitor<RuleScreenOff>(builder.Services);
 AddMonitor<ChargeGuard>(builder.Services);
 // the phone's microphone into a virtual cable (off by default)
 AddMonitor<PhoneMic>(builder.Services);
+// 小米3 Android 7 音频桥：tinycap 麦克风 + 扬声器静音 + 停止传声
+AddMonitor<AudioBridge>(builder.Services);
 builder.Services.AddHostedService<Tray>();
 // #1008: names a background service that failed and stopped the host, for the exit code below
 builder.Services.AddSingleton(sp => new HostFailure(() => sp.GetServices<IHostedService>(), sp.GetRequiredService<ILogger<HostFailure>>()));
@@ -1146,6 +1148,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         toggles = StateParts.Read("toggles", () => cfgNow is null ? null : Shortcuts.States(cfgNow, push, audioControl, () => audioNow)),
         cycles = StateParts.Read("cycles", () => cfgNow is null ? null : Shortcuts.CycleStates(cfgNow)),
         phoneMic = StateParts.Read("phoneMic", () => sp.GetRequiredService<PhoneMic>().PhoneState(phoneMicCaptured)),
+        audioBridge = StateParts.Read("audioBridge", () => sp.GetRequiredService<AudioBridge>().Snapshot()),
         // Windows "follow the computer lock": while the session is locked, a panel with Standby on lets go of its screen hold
         sessionLocked = WindowsSessionState.Locked,
     };
@@ -2675,8 +2678,52 @@ app.ForPhone("ends a listed process (a widget option)").MapPost("/api/procs/kill
 // 飞牛页的 Docker 卡片也借用 feiniu-shutdown 这个快捷键 id：不带 value 仍是关机；带 value 时只允许
 // 启停容器，由 FeiniuMonitor 按“容器码 * 10 + 动作(1=启动,2=停止)”执行，不会触发关机脚本。
 app.ForPhone("a shortcut key by its id").MapPost("/api/run/{id}", (string id, bool? hold, string? value, ConfigStore cfg, PushStore push, AudioControl audio,
-    ILogger<Program> log, FeiniuMonitor feiniu) =>
+    ILogger<Program> log, FeiniuMonitor feiniu, AudioBridge audioBridge) =>
 {
+    // 音频页的快捷动作（由手机音频自定义页通过快捷键 audio-ctl 触发；值编码见 custom/audio.html）
+    // 1=开手机麦克风, 2=关手机麦克风, 3/4/5=输出模式(电脑+手机 / 仅手机耳机 / 仅电脑), 6/7=静音/恢复电脑扬声器；无值=切换麦克风
+    if (id == "audio-ctl")
+    {
+        if (hold == true) return Results.BadRequest(new { error = "A long press takes no value." });
+        if (value is null)
+        {
+            audioBridge.RequestMic(null);
+            return Results.Ok();
+        }
+        if (!int.TryParse(value, out var action) || action is < 1 or > 7)
+            return Results.BadRequest(new { error = "Invalid audio control value." });
+        switch (action)
+        {
+            case 1: audioBridge.RequestMic(true); break;
+            case 2: audioBridge.RequestMic(false); break;
+            case 3: case 4: case 5: audioBridge.RequestMode(action - 3); break;
+            case 6: audioBridge.RequestSpeakerMute(true); break;
+            case 7: audioBridge.RequestSpeakerMute(false); break;
+        }
+        return Results.Ok();
+    }
+    if (id is "audio-mic" or "audio-speaker" or "audio-mode")
+    {
+        if (hold == true) return Results.BadRequest(new { error = "A long press takes no value." });
+        if (id == "audio-mic")
+        {
+            bool? on = value switch { null => null, "1" or "on" or "true" => true, "0" or "off" or "false" => false, _ => null };
+            if (value is not null && on is null) return Results.BadRequest(new { error = "Invalid microphone value." });
+            audioBridge.RequestMic(on);
+            return Results.Ok();
+        }
+        if (id == "audio-speaker")
+        {
+            bool? mute = value switch { null => null, "1" or "on" or "true" => true, "0" or "off" or "false" => false, _ => null };
+            if (value is not null && mute is null) return Results.BadRequest(new { error = "Invalid speaker value." });
+            audioBridge.RequestSpeakerMute(mute);
+            return Results.Ok();
+        }
+        if (!int.TryParse(value, out var mode) || mode is < 0 or > 2)
+            return Results.BadRequest(new { error = "Invalid audio mode." });
+        audioBridge.RequestMode(mode);
+        return Results.Ok();
+    }
     if (id == "feiniu-shutdown" && value is not null)
     {
         if (hold == true) return Results.BadRequest(new { error = "A long press takes no value." });

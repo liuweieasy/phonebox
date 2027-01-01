@@ -75,3 +75,11 @@ python custom/android/sign_build.py --orig 官方.apk --build 解包目录 --out
 
 - `main` 分支保持和上游 `ersinkoc/phonebox` 同步（GitHub 网页 “Sync fork” 或 `git fetch upstream && git merge upstream/main`）。
 - `custom` 分支承载本仓库的中文定制与补丁；上游更新后，把新的 `main` 合入 `custom`，再重新编译和验证定制功能。
+
+
+## 四、小米3 音频桥（2027-01-01）
+
+- 新增 `custom/audio.html`：PhoneBox 手机端“音频”页的自定义 HTML，提供手机麦克风开关、输出模式（电脑＋手机 / 仅手机耳机 / 仅电脑）、电平条与耳机状态显示；通过 `phonebox.run('audio-ctl', 值)` 调用 Agent。
+- Windows Agent 新增/修改：`AudioBridge.cs`（root+tinycap 手机麦采集 → VB-Cable `CABLE Input`；Windows 端点静音/恢复；默认输出纠正；停止监听流）、`ControlDeck.cs`（`StopListening`、`SetDefaultAudioDevice`）、`Program.cs`（注册服务、`/api/state` 增加 `audioBridge`、`/api/run/audio-ctl`）。默认输出设备名、VB-Cable 端点名按 Windows 通用名称匹配，不含本机密钥或路径。
+- 使用前需安装 VB-Audio Virtual Cable（`CABLE Input` / `CABLE Output`）；在 `config.json` 的 `pages` 中增加 `id="audio"` 页面（`pc-listen` + `html` 组件），并在 `shortcuts` 中增加 `audio-ctl` 占位快捷键，自定义 HTML 的 `phonebox.run` 才会被转发。详细步骤见本机 `音频助手/音频功能说明.md`（未纳入仓库）。
+- 注意：上游 `phoneMic` 要求 Android 11+，小米3 为 Android 7.1.2，因此使用本目录的 `AudioBridge` 方案，且 `phoneMic.enabled` 保持关闭；3.5mm 带麦耳机路由需实物验证。

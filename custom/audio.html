@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg1: #07111f;
+    --bg2: #0b1a2e;
+    --card: rgba(255, 255, 255, 0.055);
+    --card2: rgba(255, 255, 255, 0.035);
+    --line: rgba(125, 211, 252, 0.16);
+    --text: #eaf2fb;
+    --muted: #8aa0b8;
+    --cyan: #38bdf8;
+    --teal: #2dd4bf;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  button:focus, button:focus-visible { outline: none; }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    color: var(--text); background: transparent;
+    font-family: Roboto, "Noto Sans SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    user-select: none;
+  }
+  #app {
+    position: relative; width: 100%; height: 100%;
+    padding: 7px 11px 8px;
+    display: flex; flex-direction: column; gap: 6px;
+    background: radial-gradient(120% 130% at 10% 0%, #123154 0%, var(--bg2) 45%, var(--bg1) 100%);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    overflow: hidden;
+  }
+  header { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 0 0 auto; }
+  .logo {
+    width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center;
+    font-size: 15px; flex: 0 0 auto;
+    background: linear-gradient(145deg, rgba(45, 212, 191, .28), rgba(56, 189, 248, .14));
+    border: 1px solid var(--line);
+  }
+  .title { font-size: 13px; font-weight: 700; letter-spacing: .02em; line-height: 1.1; white-space: nowrap; }
+  .sub { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 9px; color: var(--muted); white-space: nowrap; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #64748b; flex: 0 0 auto; }
+  .dot.ok { background: var(--green); box-shadow: 0 0 5px rgba(52,211,153,.85); }
+  .dot.warn { background: var(--amber); }
+  .dot.bad { background: var(--red); }
+  .tip {
+    margin-left: auto; min-width: 0; flex: 1 1 auto; text-align: right;
+    font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tip b { color: #7dd3fc; font-weight: 600; }
+  main { flex: 1 1 auto; min-height: 0; display: flex; gap: 8px; }
+  .card {
+    flex: 1 1 0; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column; gap: 5px;
+    padding: 8px 10px 7px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .14);
+  }
+  .card.mic { flex: 1.06 1 0; }
+  .card.out { flex: 1 1 0; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+  .card-title { font-size: 11.5px; font-weight: 700; color: #d7e8fa; white-space: nowrap; }
+  .pill {
+    flex: 0 0 auto; padding: 1px 7px; border-radius: 999px;
+    font-size: 9px; font-weight: 700; white-space: nowrap;
+    background: rgba(255,255,255,.07); color: #cbd5e1; border: 1px solid rgba(255,255,255,.10);
+  }
+  .pill.ok { color: #86efac; background: rgba(52,211,153,.14); border-color: rgba(52,211,153,.34); }
+  .pill.warn { color: #fde68a; background: rgba(251,191,36,.14); border-color: rgba(251,191,36,.34); }
+  .pill.bad { color: #fecaca; background: rgba(248,113,113,.14); border-color: rgba(248,113,113,.34); }
+  .mic-btn {
+    width: 100%; height: 44px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    border-radius: 10px; border: 1px solid rgba(56,189,248,.42);
+    background: linear-gradient(180deg, rgba(14,165,233,.32), rgba(2,132,199,.26));
+    color: #e0f2fe; font: inherit; font-size: 14px; font-weight: 700; letter-spacing: .03em;
+    cursor: pointer; transition: transform .08s, background .15s, border-color .15s, opacity .15s;
+  }
+  .mic-btn:active { transform: scale(.98); }
+  .mic-btn.on {
+    border-color: rgba(52,211,153,.52);
+    background: linear-gradient(180deg, rgba(52,211,153,.34), rgba(5,150,105,.30));
+    color: #ecfdf5;
+  }
+  .mic-btn.busy { opacity: .72; }
+  .mic-btn:disabled { opacity: .45; cursor: default; }
+  .level { width: 100%; height: 5px; border-radius: 999px; background: rgba(255,255,255,.09); overflow: hidden; flex: 0 0 auto; }
+  .level > i { display: block; height: 100%; width: 0%; border-radius: inherit; background: linear-gradient(90deg, rgba(45,212,191,.65), var(--teal), var(--cyan)); transition: width .18s linear; }
+  .meta { font-size: 9.5px; line-height: 1.45; color: var(--muted); min-height: 0; overflow: hidden; }
+  .meta b { color: #cfe3f7; font-weight: 600; }
+  .meta.warn { color: #fca5a5; }
+  .modes { display: flex; gap: 5px; flex: 0 0 auto; }
+  .mode {
+    flex: 1 1 0; min-width: 0; height: 30px; padding: 0 3px;
+    border-radius: 9px; border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.055); color: #dbeafe;
+    font: inherit; font-size: 10px; font-weight: 700; white-space: nowrap;
+    cursor: pointer; transition: transform .08s, background .15s, border-color .15s;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .mode:active { transform: scale(.97); }
+  .mode.active { background: rgba(45,212,191,.18); border-color: rgba(45,212,191,.55); color: #99f6e4; }
+  .mode.busy { opacity: .7; }
+  .out-meta { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
+  .toast {
+    position: absolute; left: 50%; bottom: 8px; transform: translate(-50%, 10px);
+    max-width: 86%; padding: 5px 12px; border-radius: 999px;
+    background: rgba(8, 20, 36, .95); border: 1px solid var(--line);
+    color: #e0f2fe; font-size: 10px; opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s; white-space: nowrap; z-index: 10;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  @media (max-width: 480px) {
+    .tip { display: none; }
+    .card { padding: 7px 8px 6px; }
+    .card-title { font-size: 11px; }
+    .mode { font-size: 9px; height: 28px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="logo">🎧</div>
+      <div>
+        <div class="title">手机 ⇄ 电脑音频</div>
+        <div class="sub"><span class="dot" id="connDot"></span><span id="connText">等待电脑连接…</span></div>
+      </div>
+    </div>
+    <div class="tip">上方开关控制传声 · 电脑软件麦克风选 <b>CABLE Output</b></div>
+  </header>
+
+  <main>
+    <section class="card mic">
+      <div class="card-head">
+        <span class="card-title">手机当电脑麦克风</span>
+        <span class="pill" id="micPill">未开启</span>
+      </div>
+      <button class="mic-btn" id="micBtn" type="button">🎙 开启手机麦克风</button>
+      <div class="level"><i id="micLevel"></i></div>
+      <div class="meta" id="micMeta">开启后，电脑语音/游戏软件里把麦克风选为 CABLE Output</div>
+    </section>
+
+    <section class="card out">
+      <div class="card-head">
+        <span class="card-title">电脑声音从哪里出</span>
+        <span class="pill" id="spkPill">电脑外放</span>
+      </div>
+      <div class="modes">
+        <button class="mode" type="button" data-mode="0">电脑＋手机</button>
+        <button class="mode" type="button" data-mode="1">仅手机耳机</button>
+        <button class="mode" type="button" data-mode="2">仅电脑</button>
+      </div>
+      <div class="meta out-meta" id="outMeta">手机要出声时，请打开上方“电脑声音传到手机”；选“仅手机耳机”会同时静音电脑扬声器。</div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var toastTimer = 0;
+  var lastState = null;
+  var onlineNow = true;
+  var pendingMic = null, pendingMicUntil = 0;
+  var pendingMode = null, pendingModeUntil = 0;
+  var justMode = null, justModeUntil = 0;
+
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function canRun() {
+    if (window.phonebox && typeof window.phonebox.run === 'function') return true;
+    toast('当前 PhoneBox 页面不支持运行操作');
+    return false;
+  }
+
+  function setPill(el, text, cls) {
+    if (!el) return;
+    if (el.textContent !== text) el.textContent = text;
+    el.className = 'pill' + (cls ? ' ' + cls : '');
+  }
+
+  function renderMic(ab) {
+    var st = String(ab.micState || 'off');
+    var wanted = !!ab.micWanted;
+    var btn = $('micBtn'), pill = $('micPill'), meta = $('micMeta'), level = $('micLevel');
+
+    var pillText = ab.micText || '未开启', pillCls = '';
+    if (st === 'live') pillCls = 'ok';
+    else if (st === 'starting') pillCls = 'warn';
+    else if (st === 'error' || st === 'no-cable' || st === 'no-phone') pillCls = 'bad';
+    setPill(pill, pillText, pillCls);
+
+    btn.className = 'mic-btn' + (wanted ? ' on' : '') + ((pendingMic !== null || st === 'starting') ? ' busy' : '');
+    btn.textContent = wanted ? '🎙 关闭手机麦克风' : '🎙 开启手机麦克风';
+
+    var hs = Number(ab.headset || 0);
+    var hsText = hs === 2 ? '已插带麦耳机：优先使用耳机麦克风' : (hs === 1 ? '已插耳机（无麦）：仍用手机自带麦克风' : '未插耳机：使用手机自带麦克风');
+    var line = '';
+    if (st === 'no-cable') {
+      line = '未找到虚拟声卡 <b>CABLE Input</b>，请确认 VB-Cable 已安装并启用';
+    } else if (st === 'no-phone') {
+      line = '未检测到 USB 连接的小米3，连接后会重试';
+    } else if (st === 'error') {
+      line = ab.micProblem ? String(ab.micProblem) : '麦克风启动失败，将自动重试';
+    } else if (st === 'live') {
+      line = '正在采集：<b>' + (hs === 2 ? '3.5mm 耳机麦克风' : '手机自带麦克风') + '</b> · 电脑软件麦克风选 <b>CABLE Output</b>';
+    } else if (st === 'starting') {
+      line = '正在准备采集通道…';
+    } else {
+      line = '开启后，电脑语音/游戏软件里把麦克风选为 <b>CABLE Output</b>';
+    }
+    meta.innerHTML = line + '<br>' + hsText;
+    meta.className = 'meta' + (st === 'no-cable' || st === 'error' ? ' warn' : '');
+    var pct = st === 'live' ? clamp(Math.round((Number(ab.micLevel) || 0) * 260), 0, 100) : 0;
+    level.style.width = pct + '%';
+  }
+
+  function renderOut(ab) {
+    var muted = !!ab.speakerMuted;
+    setPill($('spkPill'), muted ? '电脑已静音' : '电脑外放中', muted ? 'warn' : 'ok');
+    var active = muted ? '1' : null;
+    if (pendingMode !== null) active = String(pendingMode);
+    else if (!muted && justMode === '2' && Date.now() < justModeUntil) active = '2';
+    else if (!muted) active = '0';
+    var btns = document.querySelectorAll('.mode');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      b.classList.toggle('active', b.getAttribute('data-mode') === active);
+    }
+    var dev = ab.speakerDevice ? ('电脑默认输出：<b>' + esc(ab.speakerDevice) + '</b>') : '';
+    var line = muted
+      ? '电脑扬声器已静音，电脑声音只从手机端播放（前提：上方“电脑声音传到手机”已开启）'
+      : '电脑扬声器正常外放；“仅手机耳机”会只静音电脑扬声器，不影响向手机传声';
+    $('outMeta').innerHTML = line + (dev ? '<br>' + dev : '');
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function render(state) {
+    if (!state) return;
+    lastState = state;
+    var ab = state.audioBridge;
+    var dot = $('connDot'), txt = $('connText');
+    var online = onlineNow;
+    if (!ab) {
+      dot.className = 'dot bad';
+      txt.textContent = online ? '电脑端 Agent 未带音频桥（请更新并重启 PhoneBox Agent）' : '电脑未连接';
+      $('micBtn').disabled = true;
+      return;
+    }
+    dot.className = 'dot ' + (online ? 'ok' : 'warn');
+    txt.textContent = online ? '电脑已连接 · 音频桥就绪' : '电脑未连接（显示上次状态）';
+    $('micBtn').disabled = !online;
+
+    if (pendingMic !== null && Date.now() < pendingMicUntil) {
+      if (!!ab.micWanted === pendingMic) pendingMic = null;
+    } else pendingMic = null;
+    if (pendingMode !== null && Date.now() < pendingModeUntil) {
+      // 等待电脑端静音状态与所选模式一致；模式 2 或 0 都以“未静音”为准，短暂保留高亮
+      if ((pendingMode === 1 && ab.speakerMuted) || (pendingMode !== 1 && !ab.speakerMuted)) {
+        if (pendingMode === 2) { justMode = '2'; justModeUntil = Date.now() + 4000; }
+        pendingMode = null;
+      }
+    } else pendingMode = null;
+
+    renderMic(ab);
+    renderOut(ab);
+  }
+
+  $('micBtn').addEventListener('click', function () {
+    if (!canRun() || !lastState || !lastState.audioBridge) return;
+    var ab = lastState.audioBridge;
+    var want = !ab.micWanted;
+    pendingMic = want; pendingMicUntil = Date.now() + 4000;
+    try {
+      window.phonebox.run('audio-ctl', want ? 1 : 2);
+      toast(want ? '正在开启手机麦克风…' : '正在关闭手机麦克风…');
+      if (lastState && lastState.audioBridge) {
+        var copy = JSON.parse(JSON.stringify(lastState.audioBridge));
+        copy.micWanted = want;
+        copy.micState = want ? 'starting' : 'off';
+        copy.micText = want ? '正在启动…' : '未开启';
+        renderMic(copy);
+      }
+    } catch (e) {
+      pendingMic = null;
+      toast('发送失败：' + (e && e.message ? e.message : '未知错误'));
+    }
+  });
+
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('.mode') : null;
+    if (!el || !canRun() || !lastState || !lastState.audioBridge) return;
+    var mode = Number(el.getAttribute('data-mode'));
+    if (mode !== 0 && mode !== 1 && mode !== 2) return;
+    pendingMode = mode; pendingModeUntil = Date.now() + 4000;
+    if (mode === 2) { justMode = '2'; justModeUntil = Date.now() + 4000; }
+    else { justMode = null; }
+    try {
+      window.phonebox.run('audio-ctl', 3 + mode);
+      toast(mode === 0 ? '电脑外放＋手机同时出声' : (mode === 1 ? '电脑已静音，仅手机耳机出声' : '仅电脑出声，已停止向手机传声'));
+      var copy = JSON.parse(JSON.stringify(lastState.audioBridge));
+      if (mode !== 2) copy.speakerMuted = (mode === 1);
+      renderOut(copy);
+    } catch (err) {
+      pendingMode = null;
+      toast('发送失败：' + (err && err.message ? err.message : '未知错误'));
+    }
+  });
+
+  if (window.phonebox && typeof window.phonebox.on === 'function') {
+    window.phonebox.on('state', function (state) { render(state); });
+    window.phonebox.on('online', function (on) { onlineNow = (on !== false); if (lastState) render(lastState); });
+    if (window.phonebox.data && window.phonebox.data.state) render(window.phonebox.data.state);
+  } else {
+    $('connText').textContent = '等待 PhoneBox 数据（请把本页作为自定义 HTML 组件加入页面）';
+  }
+})();
+</script>
+</body>
+</html>
