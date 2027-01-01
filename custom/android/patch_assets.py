@@ -70,6 +70,111 @@ def patch_media_card(www):
     print("media card patched:", p)
 
 
+def patch_listen_perf(www):
+    """小米3（WebView 88）听电脑声音性能补丁：向 Agent 请求 compact=1（24k/16bit/50ms 包），
+    手机端 50ms 合并 + typed array 解码，避免每秒 100 个 5KB 小包 + 逐样本 DataView 解码拖垮 UI。"""
+    p = os.path.join(www, "widgets", "controls.js")
+    s = open(p, encoding="utf-8").read()
+    if "const flushPcmBatch" in s and "&compact=1" in s:
+        return
+
+    old_fetch = "    const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key), { headers: PANEL_HEADERS, signal: own.signal });"
+    new_fetch = "    const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key) + '&compact=1', { headers: PANEL_HEADERS, signal: own.signal });"
+
+    anchor_reader = "    const reader = response.body.getReader(), decoder = new TextDecoder(); let text = '';\n"
+    add_reader = anchor_reader + """    // 定制（小米3 性能）：把 10ms 的 PCM 小包合并成约 50ms 再解码播放，用 typed array 直接拷贝，
+    // 避免旧 WebView 每秒创建上百个 AudioBuffer/Source 卡住主线程。
+    let pcmPending = null;
+    const flushPcmBatch = (out) => {
+      if (!pcmPending || !pcmPending.b64) { pcmPending = null; return; }
+      const p = pcmPending; pcmPending = null;
+      const bin = atob(p.b64);
+      const raw = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
+      const frames = p.frames, chn = p.channels;
+      if (!Number.isInteger(frames) || !frames) return;
+      const buffer = out.createBuffer(chn, frames, p.rate);
+      if (p.encoding === 'IeeeFloat' && p.bits === 32) {
+        const src = new Float32Array(raw.buffer, 0, frames * chn);
+        for (let c = 0; c < chn; c++) {
+          const dst = buffer.getChannelData(c);
+          for (let f = 0, o = c; f < frames; f++, o += chn) dst[f] = src[o];
+        }
+      } else if (p.bits === 16) {
+        const src = new Int16Array(raw.buffer, 0, frames * chn);
+        for (let c = 0; c < chn; c++) {
+          const dst = buffer.getChannelData(c);
+          for (let f = 0, o = c; f < frames; f++, o += chn) dst[f] = src[o] / 32768;
+        }
+      } else {
+        const view = new DataView(raw.buffer);
+        for (let c = 0; c < chn; c++) {
+          const dst = buffer.getChannelData(c);
+          for (let f = 0, o = c; f < frames; f++, o += chn) dst[f] = view.getInt32(o * 4, true) / 2147483648;
+        }
+      }
+      const source = out.createBufferSource(); source.buffer = buffer; source.connect(out.destination);
+      let next = listenPlayer.next;
+      if (next < out.currentTime) next = out.currentTime + 0.06;
+      source.start(next); listenPlayer.next = next + buffer.duration;
+    };
+
+"""
+
+    old_decode = """        const raw = Uint8Array.from(atob(packet.data), c => c.charCodeAt(0)); const view = new DataView(raw.buffer);
+        const bytes = packet.bits / 8, frames = raw.length / bytes / packet.channels;
+        if (!Number.isInteger(frames) || ![16, 32].includes(packet.bits)) throw new Error(tp('Unsupported audio format'));
+        const buffer = out.createBuffer(packet.channels, frames, packet.rate);
+        for (let channel = 0; channel < packet.channels; channel++) {
+          const samples = buffer.getChannelData(channel);
+          for (let frame = 0; frame < frames; frame++) {
+            const offset = (frame * packet.channels + channel) * bytes;
+            samples[frame] = packet.encoding === 'IeeeFloat' ? view.getFloat32(offset, true)
+              : packet.bits === 16 ? view.getInt16(offset, true) / 32768 : view.getInt32(offset, true) / 2147483648;
+          }
+        }
+        const source = out.createBufferSource(); source.buffer = buffer; source.connect(out.destination);
+        let next = listenPlayer.next;
+        if (next < out.currentTime) next = out.currentTime + 0.06;
+        source.start(next); listenPlayer.next = next + buffer.duration;"""
+    new_decode = """        const bytes = packet.bits / 8, chn = packet.channels;
+        if (![16, 32].includes(packet.bits)) throw new Error(tp('Unsupported audio format'));
+        let pad = 0; if (packet.data.endsWith('==')) pad = 2; else if (packet.data.endsWith('=')) pad = 1;
+        const pktFrames = (packet.data.length * 3 / 4 - pad) / bytes / chn;
+        if (!Number.isInteger(pktFrames) || pktFrames <= 0) throw new Error(tp('Unsupported audio format'));
+        if (pcmPending && (pcmPending.rate !== packet.rate || pcmPending.channels !== chn || pcmPending.bits !== packet.bits || pcmPending.encoding !== packet.encoding)) flushPcmBatch(out);
+        if (!pcmPending) pcmPending = { b64: '', frames: 0, rate: packet.rate, channels: chn, bits: packet.bits, encoding: packet.encoding };
+        pcmPending.b64 += packet.data; pcmPending.frames += pktFrames;
+        if (pcmPending.frames >= Math.round(packet.rate * 0.05)) flushPcmBatch(out);"""
+
+    old_tail = """        if (pcmPending.frames >= Math.round(packet.rate * 0.05)) flushPcmBatch(out);
+      }
+    }
+  } catch (e) { if (!own.signal.aborted && !listenPlayer.again) fail(e); }"""
+    new_tail = """        if (pcmPending.frames >= Math.round(packet.rate * 0.05)) flushPcmBatch(out);
+      }
+    }
+    if (listenPlayer.ctl === own && listenPlayer.context && pcmPending) flushPcmBatch(listenPlayer.context);
+  } catch (e) { if (!own.signal.aborted && !listenPlayer.again) fail(e); }"""
+
+    if old_fetch in s:
+        s = s.replace(old_fetch, new_fetch, 1)
+    elif "&compact=1" not in s:
+        raise SystemExit("controls.js 中找不到 listen fetch 代码，可能上游已改版")
+    if "const flushPcmBatch" not in s:
+        if s.count(anchor_reader) != 1:
+            raise SystemExit("controls.js 中找不到 reader 代码位置")
+        s = s.replace(anchor_reader, add_reader, 1)
+        if old_decode not in s:
+            raise SystemExit("controls.js 中找不到原版解码播放代码，可能上游已改版")
+        s = s.replace(old_decode, new_decode, 1)
+        if old_tail not in s:
+            raise SystemExit("controls.js 中找不到 listening 循环结尾代码")
+        s = s.replace(old_tail, new_tail, 1)
+    open(p, "w", encoding="utf-8", newline="").write(s)
+    print("listen perf patched:", p)
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit("用法: python patch_assets.py <www目录> [pb-fixes.css 路径]")
@@ -136,6 +241,9 @@ def main():
 
     # 2b) 音乐卡片：点击打开预设快捷键 + 音量条滑动不翻页
     patch_media_card(www)
+
+    # 2c) 小米3 听电脑声音性能补丁（compact 流 + 50ms 合并 + typed array 解码）
+    patch_listen_perf(www)
 
     # 3) 复制修复样式
     if not os.path.exists(css):

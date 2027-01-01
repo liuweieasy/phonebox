@@ -92,3 +92,12 @@ python custom/android/sign_build.py --orig 官方.apk --build 解包目录 --out
 - 音量条：在 `custom/android/pb-fixes.css` 中把 `.w-media .vol-guard` 的 `touch-action` 改为 `none`，触摸拖动/快速横滑音量条只调音量，不再被翻页手势抢走；手机上 250ms 快速滑动实测音量 9→61 且页面留在首页。
 - Android 补丁入口：`custom/android/patch_assets.py` 的 `patch_media_card()` 会为官方 `widgets/basic.js` 写入上述点击逻辑（找不到代码块会报错退出）；`custom/android/pb-fixes.css` 提供样式。APK 重新打包仍使用 `custom/android/gen_cq.py` + `patch_assets.py` + `sign_build.py`。
 - Windows 端 `agent/PhoneBox.Agent/widgets.json` 已给 `media` 小组件增加 `openShortcut` 选项定义（本机已同步到 `%LOCALAPPDATA%\PhoneBox\app\widgets.json`）。
+
+
+## 六、小米3 听电脑声音卡顿优化（2027-01-02）
+
+- 现象：小米3（Tegra 4 / Android 7.1.2 / WebView 88）开启“电脑声音传到手机”后明显卡顿。实测原因：Windows 回环默认发送 48 kHz / 立体声 / float32、每 10 ms 一包（100 包/秒、每包 5120 字符 base64、约 512 KB/s JSON），旧 WebView 每秒 100 次 `JSON.parse` + `atob` + 逐样本 `DataView` 解码 + 创建 AudioBuffer 占用大量主线程 CPU。
+- Windows Agent：新增 `ListenCompact.cs`；`ControlDeck.Listen()` 增加可选参数 `compact`，`Program.cs` 的 `/api/controls/listen` 在查询参数 `compact=1` 时启用：把 48 kHz float32 立体声相邻两帧平均降采样为 24 kHz / 16-bit PCM 立体声，并合并成 50 ms 一包（每包 4800 字节 PCM / 6400 字符 base64，约 20 包/秒、约 150 KB/s JSON）。未带 `compact=1` 的客户端仍保持原格式原逻辑。
+- 手机端：`custom/android/patch_assets.py` 新增 `patch_listen_perf()`：请求 `/controls/listen?...&compact=1`；把 PCM 小包按约 50 ms 合并后用 `Uint8Array`/`Int16Array`/`Float32Array` 直接拷贝解码，每 50 ms 只创建一个 AudioBufferSource。老版本 Agent 不认识 `compact=1` 时会忽略该参数，手机端合并逻辑仍兼容原 48 kHz float32 流。
+- 真机实测（小米3，100 Hz ticks / 单核占比）：空闲约 19.6%；收听并播放 440 Hz 测试音时约 32.6%（新增开销约 13% 单核）。优化前同机同类测试约 77% 单核（线程采样峰值 148%，未优化原版约 299%）。流实测 20.3 包/秒、6400 字符/包、约 150 KB/s，原为 100 包/秒、5120 字符/包、约 512 KB/s。
+- 备份：Agent `PhoneBoxAgent.exe.before-listencompact-20270102.bak`；APK `PhoneBox-0.13.11-mi3-signed.apk`（5,062,924 字节）；手机端原始 controls.js 备份 `apk_work/build_apk/assets/www/widgets/controls.js.before-listenperf-20270102.bak`。注意：只升级手机 APK 不会失效；若升级官方 Windows Agent 覆盖了 exe，需要把 `ListenCompact.cs`、`ControlDeck.cs` 的 `compact` 参数和 `Program.cs` 的 `compact=1` 读取重新合入并重编译，否则流会回到 48 kHz float32（手机仍可播放，但卡顿会回来）。

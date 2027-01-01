@@ -1067,7 +1067,7 @@ public sealed partial class ControlDeck : BackgroundService
 
     /// <param name="stillAuthorized">Whether the phone that asked may still use the agent: its key revoked or its Wi-Fi
     /// access turned off ends the capture like the opt-in does (the gate only checked the request when it came in).</param>
-    public async Task Listen(string? deviceId, string? widget, HttpResponse response, CancellationToken ct, Func<bool>? stillAuthorized = null)
+    public async Task Listen(string? deviceId, string? widget, HttpResponse response, CancellationToken ct, Func<bool>? stillAuthorized = null, bool compact = false)
     {
         // Windows (loopback) and Linux (the default output's monitor, PipeWire only); off until the desktop opt-in
         var initial = _config.Get();
@@ -1113,9 +1113,10 @@ public sealed partial class ControlDeck : BackgroundService
             await using var silentLease = acquired;
             if (!StillWanted() || !authorized()) { response.StatusCode = 403; return; }
             var sentAny = false;
-            await foreach (var packet in _native.Listen(device, listening.Token).WithCancellation(listening.Token))
+            var compactor = compact ? new ListenCompactor() : null;
+            var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            async Task SendPacket(DeckAudioPacket packet)
             {
-                if (!StillWanted()) break;
                 if (!sentAny)
                 {
                     response.ContentType = "application/x-ndjson";
@@ -1123,9 +1124,22 @@ public sealed partial class ControlDeck : BackgroundService
                 }
                 // the listening token, not only the request's: a phone that stops reading must not keep the capture
                 // waiting on a blocked write once the opt-in is off
-                await response.WriteAsync(JsonSerializer.Serialize(packet, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }) + "\n", listening.Token);
+                await response.WriteAsync(JsonSerializer.Serialize(packet, jsonOptions) + "\n", listening.Token);
                 await response.Body.FlushAsync(listening.Token);
             }
+            await foreach (var packet in _native.Listen(device, listening.Token).WithCancellation(listening.Token))
+            {
+                if (!StillWanted()) break;
+                if (compactor is null) { await SendPacket(packet); continue; }
+                foreach (var outgoing in compactor.Push(packet))
+                {
+                    if (!StillWanted()) break;
+                    await SendPacket(outgoing);
+                }
+            }
+            if (compactor is not null && StillWanted())
+                foreach (var outgoing in compactor.Flush())
+                    await SendPacket(outgoing);
             if (!sentAny && !listening.IsCancellationRequested && !response.HasStarted)
             {
                 var msg = "Listen to PC audio capture could not start.";

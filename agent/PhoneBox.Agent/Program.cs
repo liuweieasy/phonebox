@@ -547,7 +547,7 @@ app.ForPhone("the computer's sound on the phone").MapGet("/api/controls/listen",
         req.HttpContext.Connection.LocalPort, req.IsHttps, req.Method, req.Path,
         req.Headers.Origin.ToString(), req.Headers.Authorization.ToString(), req.Headers["X-PhoneBox-Device"].ToString());
     bool StillAuthorized() => port == Port || gate.PhoneAllowed(port, https, method, path, origin, auth, deviceId);
-    await deck.Listen(deviceId, widget, response, ct, StillAuthorized);
+    await deck.Listen(deviceId, widget, response, ct, StillAuthorized, compact: req.Query["compact"].ToString() is "1" or "true");
 });
 
 // ---------------------------------------------------------------- Wi-Fi pairing (local / USB only)
