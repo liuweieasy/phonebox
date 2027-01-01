@@ -17,6 +17,10 @@ android/.kotlin/
 *.jks
 *.keystore
 *.p12
+**/key.pem
+**/cert.pem
+**/cert.der
+custom/android/signing/
 
 # Build output
 dist/

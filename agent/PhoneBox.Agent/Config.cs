@@ -217,6 +217,8 @@ public sealed class AgentConfig
     public OctoPrintConfig OctoPrint { get; set; } = new();
     /// <summary>TrueNAS servers on the local network, read with a read-only API key (off by default). The phone gets their names and state, never their addresses, users or keys.</summary>
     public TrueNasConfig TrueNas { get; set; } = new();
+    /// <summary>飞牛 fnOS 服务器：复用“关闭飞牛”的 SSH 密钥采集指标，远程关机走同一目录的关机脚本（默认关闭）。</summary>
+    public FeiniuConfig Feiniu { get; set; } = new();
     /// <summary>Websites checked with a plain GET for the Website status widget and the "a website is down" rule (off by default). The phone gets their names and results, never their addresses.</summary>
     public WebsiteConfig Websites { get; set; } = new();
 
@@ -3324,6 +3326,7 @@ public sealed partial class ConfigStore(string path)
         c.Bambu = BambuConfig.Normalized(c.Bambu);
         c.OctoPrint = OctoPrintConfig.Normalized(c.OctoPrint);
         c.TrueNas = TrueNasConfig.Normalized(c.TrueNas);
+        c.Feiniu = FeiniuConfig.Normalized(c.Feiniu);
         c.Websites = WebsiteConfig.Normalized(c.Websites);
         c.Trello = TrelloConfig.Normalized(c.Trello);
         c.Gitea = GiteaConfig.Normalized(c.Gitea);

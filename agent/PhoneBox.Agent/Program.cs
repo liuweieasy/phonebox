@@ -247,6 +247,7 @@ AddMonitor<BambuMonitor>(builder.Services);
 builder.Services.AddSingleton<BambuCamera>();
 AddMonitor<OctoPrintMonitor>(builder.Services);
 AddMonitor<TrueNasMonitor>(builder.Services);
+AddMonitor<FeiniuMonitor>(builder.Services);
 AddMonitor<UnraidMonitor>(builder.Services);
 AddMonitor<ProxmoxMonitor>(builder.Services);
 AddMonitor<WebsiteMonitor>(builder.Services);
@@ -1137,6 +1138,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         // the playing app's own volume for Now Playing (null: no mixer session of its own, the row shows 'audio')
         mediaAudio = StateParts.Read("mediaAudio", () => deck.MediaAppAudio(mediaNow)),
         ping = sp.GetRequiredService<PingMonitor>().Snapshot(),
+        feiniu = sp.GetRequiredService<FeiniuMonitor>().Snapshot(),
         rules = sp.GetRequiredService<RuleEngine>().Active(),
         rulesPaused = sp.GetRequiredService<RuleEngine>().PausedUntil(),
         privacy = sp.GetRequiredService<PrivacyMonitor>().Snapshot(),
@@ -2670,8 +2672,21 @@ app.ForPhone("ends a listed process (a widget option)").MapPost("/api/procs/kill
 });
 
 // ?value=37: a number for a key that takes one (its settings give a range); see ShortcutValues
-app.ForPhone("a shortcut key by its id").MapPost("/api/run/{id}", (string id, bool? hold, string? value, ConfigStore cfg, PushStore push, AudioControl audio, ILogger<Program> log) =>
-    RunShortcutForPhone(cfg.Get(), id, log, push, audio, hold == true, value));
+// 飞牛页的 Docker 卡片也借用 feiniu-shutdown 这个快捷键 id：不带 value 仍是关机；带 value 时只允许
+// 启停容器，由 FeiniuMonitor 按“容器码 * 10 + 动作(1=启动,2=停止)”执行，不会触发关机脚本。
+app.ForPhone("a shortcut key by its id").MapPost("/api/run/{id}", (string id, bool? hold, string? value, ConfigStore cfg, PushStore push, AudioControl audio,
+    ILogger<Program> log, FeiniuMonitor feiniu) =>
+{
+    if (id == "feiniu-shutdown" && value is not null)
+    {
+        if (hold == true) return Results.BadRequest(new { error = "A long press takes no value." });
+        if (!long.TryParse(value, out var action) || action <= 0 || action > 20_000_000_000L)
+            return Results.BadRequest(new { error = "Invalid container action." });
+        feiniu.QueueDockerAction(action);
+        return Results.Ok();
+    }
+    return RunShortcutForPhone(cfg.Get(), id, log, push, audio, hold == true, value);
+});
 
 // Real icon for a shortcut: an image the user uploaded (settings page) takes priority; otherwise its program's own
 // icon, when its command is an actual file on disk. 404 when neither exists (shell addresses, protocol handlers,

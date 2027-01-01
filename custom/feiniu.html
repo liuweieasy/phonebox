@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg1: #07111f;
+    --bg2: #0b1a2e;
+    --card: rgba(255, 255, 255, 0.055);
+    --card2: rgba(255, 255, 255, 0.035);
+    --line: rgba(125, 211, 252, 0.16);
+    --text: #eaf2fb;
+    --muted: #8aa0b8;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    color: var(--text);
+    background: radial-gradient(120% 100% at 12% 0%, #123154 0%, var(--bg2) 42%, var(--bg1) 100%);
+    font-family: Roboto, "Noto Sans SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    user-select: none;
+  }
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 2.2vh 1.5vw 2.4vh;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5vh;
+  }
+  header {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 1.2vw;
+    min-height: 5.6vh;
+  }
+  .brand { display: flex; align-items: center; gap: 0.8vw; min-width: 0; flex: 0 0 auto; }
+  .logo {
+    width: 5.2vh; height: 5.2vh; min-width: 30px; min-height: 30px;
+    border-radius: 30%;
+    display: grid; place-items: center;
+    font-size: 3vh;
+    background: linear-gradient(145deg, rgba(56,189,248,.28), rgba(52,211,153,.14));
+    border: 1px solid var(--line);
+    box-shadow: 0 0 18px rgba(56,189,248,.14) inset;
+  }
+  .title { font-size: clamp(13px, 3.2vh, 18px); font-weight: 700; letter-spacing: .02em; line-height: 1.15; white-space: nowrap; }
+  .sub { display: flex; align-items: center; gap: 5px; margin-top: .35vh; font-size: clamp(9px, 2.15vh, 12px); color: var(--muted); white-space: nowrap; }
+  .dot { width: .95vh; height: .95vh; min-width: 6px; min-height: 6px; border-radius: 50%; background: #64748b; box-shadow: 0 0 8px #64748b; }
+  .dot.ok { background: var(--green); box-shadow: 0 0 8px rgba(52,211,153,.85); }
+  .dot.warn { background: var(--amber); box-shadow: 0 0 8px rgba(251,191,36,.75); }
+  .dot.bad { background: var(--red); box-shadow: 0 0 8px rgba(248,113,113,.75); }
+  .boot { margin-left: auto; text-align: right; min-width: 0; flex: 1 1 auto; }
+  .clock { font-size: clamp(14px, 3.5vh, 20px); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; letter-spacing: .03em; }
+  .bootline { margin-top: .4vh; display: flex; justify-content: flex-end; gap: 6px; font-size: clamp(9px, 2.15vh, 12px); color: var(--muted); white-space: nowrap; overflow: hidden; }
+  .bootline b { color: #cfe3f7; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .power {
+    flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 6.4vh; min-height: 42px;
+    padding: 0 1.7vw;
+    border-radius: 999px;
+    border: 2px solid rgba(248,113,113,.62);
+    background: rgba(248,113,113,.16);
+    box-shadow: 0 0 18px rgba(248,113,113,.14), inset 0 1px 0 rgba(255,255,255,.08);
+    color: #fee2e2;
+    font: inherit; font-size: clamp(13px, 2.9vh, 16px); font-weight: 700;
+    letter-spacing: .04em;
+    cursor: pointer;
+    transition: transform .08s, background .15s, opacity .15s;
+  }
+  .power:active { transform: scale(.96); background: rgba(248,113,113,.28); }
+  .power:disabled { opacity: .4; }
+  .power-ico { width: 1.15em; height: 1.15em; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  main { flex: 1 1 auto; min-height: 0; display: flex; gap: 1.3vw; }
+  .left { flex: 0 0 44%; display: flex; flex-direction: column; gap: 1.4vh; min-width: 0; min-height: 0; }
+  .right { flex: 1 1 56%; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 1.5vh;
+    padding: 1.5vh 1.2vw;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, .16);
+  }
+  .perf { flex: 0 1 auto; display: flex; gap: 1.4vw; align-items: stretch; }
+  .metric { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+  .metric + .metric { border-left: 1px solid rgba(255,255,255,.08); padding-left: 1.4vw; }
+  .mhead { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: clamp(10px, 2.3vh, 13px); color: #b9cee4; }
+  .mhead > span:first-child { white-space: nowrap; flex: 0 0 auto; }
+  .mini { font-size: clamp(8.5px, 1.95vh, 11px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mval { display: flex; align-items: baseline; gap: 2px; margin: .7vh 0 .8vh; line-height: 1; }
+  .big { font-size: clamp(22px, 6.6vh, 36px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .cyan { color: var(--cyan); } .green { color: var(--green); } .amber { color: var(--amber); }
+  .unit { font-size: clamp(10px, 2.5vh, 14px); color: var(--muted); margin-right: 5px; }
+  .side { margin-left: auto; font-size: clamp(8.5px, 1.95vh, 11px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { position: relative; width: 100%; height: .85vh; min-height: 5px; border-radius: 999px; background: rgba(255,255,255,.09); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0%; border-radius: inherit; transition: width .45s ease; background: linear-gradient(90deg, rgba(56,189,248,.65), var(--cyan)); }
+  .bar > i.green { background: linear-gradient(90deg, rgba(52,211,153,.6), var(--green)); }
+  .bar > i.amber { background: linear-gradient(90deg, rgba(251,191,36,.6), var(--amber)); }
+  .bar > i.red { background: linear-gradient(90deg, rgba(248,113,113,.6), var(--red)); }
+  .lower { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 1.1vh; }
+  .temps { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: .65vw; }
+  .temp {
+    padding: .8vh .45vw;
+    border-radius: 1vh;
+    background: var(--card2);
+    border: 1px solid rgba(255,255,255,.055);
+    text-align: center;
+    min-width: 0;
+  }
+  .tname { font-size: clamp(8px, 1.85vh, 10.5px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tval { margin-top: .25vh; font-size: clamp(13px, 3.5vh, 20px); font-weight: 700; font-variant-numeric: tabular-nums; color: #fde68a; line-height: 1.1; }
+  .tval.warm { color: var(--amber); } .tval.hot { color: var(--red); }
+  .docker { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: .3vh; }
+  .dock-head { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: .55vh; font-size: clamp(10px, 2.3vh, 13px); font-weight: 600; color: #b9cee4; }
+  .dock-sum { font-size: clamp(8.5px, 1.9vh, 10.5px); font-weight: 500; color: var(--muted); white-space: nowrap; }
+  .dock-sum.ok { color: var(--green); }
+  .dock-list { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(30px, 1fr); gap: .55vh .65vw; overflow-y: auto; }
+  .dock-item {
+    min-width: 0; min-height: 0;
+    display: flex; flex-direction: column; justify-content: center; gap: .15vh;
+    padding: .45vh .6vw;
+    border-radius: .9vh;
+    background: rgba(255,255,255,.035);
+    border: 1px solid rgba(255,255,255,.055);
+    cursor: pointer;
+    transition: transform .08s, background .15s, border-color .15s, opacity .15s;
+  }
+  .dock-item:active { transform: scale(.985); background: rgba(56,189,248,.10); border-color: rgba(56,189,248,.3); }
+  .dock-item.busy { pointer-events: none; opacity: .68; }
+  .dock-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .dock-dot { width: .8vh; height: .8vh; min-width: 5px; min-height: 5px; border-radius: 50%; flex: 0 0 auto; background: #64748b; }
+  .dock-item.running .dock-dot { background: var(--green); box-shadow: 0 0 6px rgba(52,211,153,.8); }
+  .dock-item.warn .dock-dot { background: var(--amber); }
+  .dock-name { flex: 1 1 auto; min-width: 0; font-size: clamp(9.5px, 2.1vh, 12px); font-weight: 600; color: #eef6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock-state { flex: 0 0 auto; font-size: clamp(7.5px, 1.65vh, 9.5px); font-weight: 600; padding: .15vh .4vw; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--muted); white-space: nowrap; }
+  .dock-item.running .dock-state { color: #86efac; background: rgba(52,211,153,.12); }
+  .dock-item.stopped .dock-state { color: #94a3b8; }
+  .dock-act { flex: 0 0 auto; font-size: clamp(7.5px, 1.65vh, 9.5px); font-weight: 700; padding: .15vh .42vw; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07); color: #cbd5e1; white-space: nowrap; }
+  .dock-item.running .dock-act { color: #fecaca; background: rgba(248,113,113,.14); border-color: rgba(248,113,113,.34); }
+  .dock-item.stopped .dock-act { color: #bbf7d0; background: rgba(52,211,153,.12); border-color: rgba(52,211,153,.3); }
+  .dock-item.busy .dock-act { color: #93c5fd; background: rgba(56,189,248,.12); border-color: rgba(56,189,248,.3); }
+  .dock-meta { display: flex; align-items: baseline; gap: 4px; min-width: 0; white-space: nowrap; }
+  .dock-status { flex: 1 1 auto; min-width: 0; font-size: clamp(7.5px, 1.7vh, 9.5px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock-ports { flex: 0 0 auto; max-width: 62%; min-width: 0; font-size: clamp(7.5px, 1.7vh, 9.5px); font-weight: 600; color: #7dd3fc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .dock-ports.none { color: var(--muted); opacity: .75; font-weight: 400; }
+  .dock-item.stopped { opacity: .72; }
+  .dock-item.stopped:active { opacity: 1; }
+  .dock-empty { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: clamp(9px, 2vh, 11px); text-align: center; }
+  .net { flex: 0 0 auto; padding-top: .55vh; border-top: 1px solid rgba(255,255,255,.07); }
+  .nhead { display: flex; justify-content: space-between; align-items: baseline; font-size: clamp(10px, 2.3vh, 13px); color: #b9cee4; }
+  .nrates { display: flex; align-items: baseline; gap: 1.6vw; margin-top: .5vh; font-size: clamp(11px, 2.8vh, 16px); font-variant-numeric: tabular-nums; }
+  .nrates .rx { color: var(--cyan); } .nrates .tx { color: var(--violet); }
+  .nrates b { font-weight: 700; }
+  .ntotals { margin-top: .35vh; font-size: clamp(8.5px, 1.9vh, 10.5px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .right { padding: 1.4vh 1.25vw; }
+  .shead { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; font-size: clamp(11px, 2.6vh, 14px); font-weight: 600; color: #d7e8fa; margin-bottom: .7vh; }
+  .vols { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; gap: .35vh; }
+  .vol { min-width: 0; }
+  .vtop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: .35vh; }
+  .vname { font-size: clamp(10px, 2.35vh, 13px); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vname em { font-style: normal; font-weight: 400; color: var(--muted); font-size: .82em; margin-left: 4px; }
+  .vmeta { font-size: clamp(9px, 2.1vh, 11.5px); color: #b9cee4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .vmeta b { color: #fff; font-weight: 700; }
+  .vol .bar { height: .78vh; }
+  .vol .bar > i { background: linear-gradient(90deg, rgba(56,189,248,.7), var(--cyan) 55%, #818cf8); }
+  .vol.warn .bar > i { background: linear-gradient(90deg, rgba(251,191,36,.65), var(--amber)); }
+  .vol.hot .bar > i { background: linear-gradient(90deg, rgba(248,113,113,.65), var(--red)); }
+  .disks {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .55vh .7vw;
+    margin-top: .9vh;
+    padding-top: .9vh;
+    border-top: 1px solid rgba(255,255,255,.08);
+  }
+  .disk {
+    display: flex; align-items: center; gap: 5px;
+    min-width: 0;
+    padding: .55vh .45vw;
+    border-radius: .8vh;
+    background: rgba(255,255,255,.035);
+    font-size: clamp(8.5px, 1.95vh, 10.5px);
+  }
+  .dname { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c8d9eb; }
+  .dname b { color: #eef6ff; font-weight: 600; margin-right: 3px; }
+  .dsize { flex: 0 0 auto; color: var(--muted); }
+  .dtemp { flex: 0 0 auto; color: #fde68a; font-variant-numeric: tabular-nums; min-width: 2.3em; text-align: right; }
+  .dtemp.warm { color: var(--amber); } .dtemp.hot { color: var(--red); }
+  .loading {
+    position: absolute; inset: 0;
+    display: none;
+    align-items: center; justify-content: center;
+    background: rgba(7, 17, 31, .72);
+    backdrop-filter: blur(3px);
+    z-index: 5;
+    padding: 4vw;
+  }
+  .loading.show { display: flex; }
+  .loading-inner { max-width: 78%; text-align: center; color: #dbeafe; }
+  .loading-title { font-size: clamp(14px, 4vh, 22px); font-weight: 700; margin-bottom: 1.2vh; }
+  .loading-tip { font-size: clamp(10px, 2.5vh, 14px); color: var(--muted); line-height: 1.6; }
+  .stale main, .stale header .boot { opacity: .55; filter: saturate(.65); }
+  .modal {
+    position: absolute; inset: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(2, 8, 18, .72);
+    backdrop-filter: blur(5px);
+    padding: 3vw;
+  }
+  .modal.hidden { display: none; }
+  .dialog {
+    width: min(420px, 88%);
+    border-radius: 2vh;
+    padding: 2.2vh 2.2vw;
+    background: #0d1c31;
+    border: 1px solid rgba(248,113,113,.38);
+    box-shadow: 0 20px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04) inset;
+    text-align: center;
+  }
+  .dialog h2 { margin: 0 0 1vh; font-size: clamp(15px, 4vh, 21px); color: #fee2e2; }
+  .dialog p { margin: 0 0 2vh; font-size: clamp(10px, 2.5vh, 13px); color: #b9cee4; line-height: 1.65; }
+  .dialog .warnline { color: #fca5a5; }
+  .btns { display: flex; gap: 1.2vw; justify-content: center; }
+  .btn {
+    flex: 1; height: 6.2vh; min-height: 42px;
+    border-radius: 1.2vh; border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06);
+    color: #e2e8f0; font: inherit; font-size: clamp(12px, 2.9vh, 15px); font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.danger { background: linear-gradient(180deg, #dc2626, #b91c1c); border-color: rgba(254,202,202,.4); color: #fff; }
+  .btn.primary { background: linear-gradient(180deg, #0ea5e9, #0284c7); border-color: rgba(186,230,253,.4); color: #fff; }
+  .dialog.start { border-color: rgba(56,189,248,.42); }
+  .dialog.start h2 { color: #e0f2fe; }
+  .toast {
+    position: absolute; left: 50%; bottom: 4.2vh; transform: translate(-50%, 12px);
+    max-width: 82%;
+    padding: .9vh 1.4vw; border-radius: 999px;
+    background: rgba(8, 20, 36, .94);
+    border: 1px solid var(--line);
+    color: #e0f2fe; font-size: clamp(10px, 2.3vh, 13px);
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    z-index: 30;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Narrow panel (MI 3 640x360 CSS px and similar): show every Docker detail in a compact single-column list */
+  @media (max-width: 700px) {
+    #app { padding: 1.5vh 1.2vw 1.8vh; gap: 1.1vh; }
+    main { gap: 1vw; }
+    .left { flex: 0 0 46%; }
+    .right { flex: 1 1 54%; }
+    .card { padding: 1.2vh 1vw; }
+    .temps { gap: .5vw; }
+    .temp { padding: .45vh .3vw; }
+    .lower { gap: .8vh; }
+    .docker { padding-top: 0; }
+    .dock-head { margin-bottom: .35vh; }
+    .dock-list { grid-template-columns: 1fr; grid-auto-rows: minmax(15px, 1fr); gap: 2px; overflow-y: auto; }
+    .dock-item { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "dot name ports status act"; align-items: center; column-gap: 4px; row-gap: 0; padding: 1px 4px; border-radius: 5px; }
+    .dock-top, .dock-meta { display: contents; }
+    .dock-dot { grid-area: dot; align-self: center; }
+    .dock-name { grid-area: name; font-size: 8.5px; overflow: visible; text-overflow: clip; flex: none; }
+    .dock-ports { grid-area: ports; font-size: 8px; max-width: none; overflow: visible; text-overflow: clip; flex: none; white-space: nowrap; }
+    .dock-status { grid-area: status; font-size: 8px; overflow: hidden; text-overflow: ellipsis; flex: none; min-width: 0; white-space: nowrap; }
+    .dock-act, .dock-state { grid-area: act; align-self: center; font-size: 7.5px; padding: 1px 5px; }
+    .net { padding-top: .25vh; }
+    .nrates { margin-top: .25vh; }
+    .ntotals { margin-top: .1vh; }
+    .disks { grid-template-columns: 1fr; gap: 2px; margin-top: .5vh; padding-top: .5vh; }
+    .disk { padding: 1px 5px; font-size: 8.5px; }
+    .dname { overflow: visible; text-overflow: clip; }
+    .vols { justify-content: space-around; gap: .2vh; }
+    .vtop { margin-bottom: .15vh; }
+    .shead { margin-bottom: .4vh; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="logo">🐮</div>
+      <div>
+        <div class="title" id="nasName">飞牛服务器</div>
+        <div class="sub"><span class="dot" id="dot"></span><span id="statusText">正在连接…</span></div>
+      </div>
+    </div>
+    <div class="boot">
+      <div class="clock" id="clock">--:--</div>
+      <div class="bootline"><span>已运行 <b id="uptime">—</b></span><span>·</span><span>开机 <b id="bootAt">—</b></span></div>
+    </div>
+    <button class="power" id="powerBtn" type="button"><svg class="power-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2v8.6"/><path d="M6.4 6.5a8 8 0 1 0 11.2 0"/></svg><span>关闭飞牛</span></button>
+  </header>
+
+  <main>
+    <section class="left">
+      <div class="card perf">
+        <div class="metric">
+          <div class="mhead"><span>CPU 使用率</span><span class="mini" id="cpuModel">—</span></div>
+          <div class="mval"><span class="big cyan" id="cpuPct">--</span><span class="unit">%</span><span class="side" id="cpuLoad">负载 —</span></div>
+          <div class="bar"><i class="cyan" id="cpuBar"></i></div>
+        </div>
+        <div class="metric">
+          <div class="mhead"><span>内存</span><span class="mini" id="memDetail">—</span></div>
+          <div class="mval"><span class="big green" id="memPct">--</span><span class="unit">%</span><span class="side" id="memUsed">—</span></div>
+          <div class="bar"><i class="green" id="memBar"></i></div>
+        </div>
+      </div>
+
+      <div class="card lower">
+        <div class="temps" id="temps">
+          <div class="temp"><div class="tname">CPU 封装</div><div class="tval" id="tCpu">—</div></div>
+          <div class="temp"><div class="tname">CPU 核心最高</div><div class="tval" id="tCore">—</div></div>
+          <div class="temp"><div class="tname">主板</div><div class="tval" id="tBoard">—</div></div>
+          <div class="temp"><div class="tname">核显</div><div class="tval" id="tIgpu">—</div></div>
+        </div>
+
+        <div class="docker">
+          <div class="dock-head"><span>Docker 容器</span><span class="dock-sum" id="dockerSummary">—</span></div>
+          <div class="dock-list" id="dockerList"></div>
+        </div>
+
+        <div class="net">
+          <div class="nhead"><span>网络</span><span class="mini" id="netIface">—</span></div>
+          <div class="nrates"><span class="rx">↓ <b id="rxRate">—</b></span><span class="tx">↑ <b id="txRate">—</b></span></div>
+          <div class="ntotals" id="netTotals">—</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="right card">
+      <div class="shead"><span>存储容量</span><span class="mini" id="volSummary">—</span></div>
+      <div class="vols" id="vols"></div>
+      <div class="disks" id="disks"></div>
+    </section>
+  </main>
+
+  <div class="loading" id="loading">
+    <div class="loading-inner">
+      <div class="loading-title" id="loadingTitle">正在连接飞牛服务器…</div>
+      <div class="loading-tip" id="loadingTip">首次采样需要几秒钟</div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="modal">
+    <div class="dialog">
+      <h2>关闭飞牛服务器？</h2>
+      <p>将调用电脑上的“关闭飞牛”脚本，通过 SSH 向飞牛发送关机指令。<br><span class="warnline">关机后 NAS 上的存储与 Docker 服务会全部中断，需要时再手动开机。</span></p>
+      <div class="btns">
+        <button class="btn" id="cancelBtn" type="button">取消</button>
+        <button class="btn danger" id="confirmBtn" type="button">确认关机</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal hidden" id="dockerModal">
+    <div class="dialog" id="dockerDialog">
+      <h2 id="dockerTitle">停止容器？</h2>
+      <p id="dockerText"></p>
+      <div class="btns">
+        <button class="btn" id="dockerCancelBtn" type="button">取消</button>
+        <button class="btn danger" id="dockerConfirmBtn" type="button">确认停止</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var lastGood = null;
+  var lastAt = -1;
+  var lastEnabled = null;
+  var shutdownAt = 0;
+  var toastTimer = 0;
+  var lastDockerObj = null;
+  var dockerPending = null;
+  var dockerPendingChoice = null;
+  var dockerPendingTimer = 0;
+  var dockerLastActionAt = null;
+
+  var ERR = {
+    key_missing: '未找到 SSH 密钥：请先在电脑上运行一次“关闭飞牛.bat”完成密钥配置',
+    unreachable: '无法连接飞牛服务器（可能已关机，或不在同一局域网）',
+    auth_failed: 'SSH 认证失败：请在电脑上重新配置“关闭飞牛”的密钥',
+    timeout: '连接飞牛超时，正在自动重试…',
+    ssh_failed: 'SSH 连接失败，正在自动重试…',
+    parse_failed: '飞牛返回的数据无法解析，请检查 PhoneBox 日志',
+    error: '读取飞牛状态失败，正在自动重试…'
+  };
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function fmtMem(n) {
+    if (n == null || !isFinite(n)) return '—';
+    var units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return (i >= 3 ? n.toFixed(2) : n.toFixed(i === 0 ? 0 : 1)) + ' ' + units[i];
+  }
+  function fmtStorage(n) {
+    if (n == null || !isFinite(n)) return '—';
+    var units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+    var i = 0;
+    while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
+    return (i >= 3 ? n.toFixed(2) : n.toFixed(i === 0 ? 0 : 1)) + ' ' + units[i];
+  }
+  function fmtSpeed(n) {
+    if (n == null || !isFinite(n)) return '—';
+    if (n < 1024) return Math.round(n) + ' B/s';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB/s';
+    if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(2) + ' MB/s';
+    return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB/s';
+  }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmtUptime(sec) {
+    if (sec == null || !isFinite(sec) || sec < 0) return '—';
+    sec = Math.floor(sec);
+    var d = Math.floor(sec / 86400);
+    var h = Math.floor((sec % 86400) / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    var s = sec % 60;
+    return (d > 0 ? d + '天 ' : '') + pad(h) + ':' + pad(m) + ':' + pad(s);
+  }
+  function fmtBoot(ms) {
+    if (!ms) return '—';
+    var d = new Date(ms);
+    return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function setText(id, text) { var el = $(id); if (el && el.textContent !== text) el.textContent = text; }
+  function setBar(id, pct) {
+    var el = $(id); if (!el) return;
+    var p = clamp(Number(pct) || 0, 0, 100);
+    el.style.width = p.toFixed(1) + '%';
+  }
+  function setTemp(id, c) {
+    var el = $(id); if (!el) return;
+    if (c == null || !isFinite(c)) { el.textContent = '—'; el.className = 'tval'; return; }
+    el.textContent = Math.round(c * 10) / 10 + '°C';
+    el.className = 'tval' + (c >= 80 ? ' hot' : c >= 70 ? ' warm' : '');
+  }
+  function dockerStateLabel(state) {
+    switch (String(state || '').toLowerCase()) {
+      case 'running': return '运行中';
+      case 'exited': return '已停止';
+      case 'restarting': return '重启中';
+      case 'paused': return '已暂停';
+      case 'created': return '已创建';
+      case 'dead': return '异常';
+      case 'removing': return '移除中';
+      default: return state ? String(state) : '未知';
+    }
+  }
+  function fmtDockerAge(age) {
+    var s = String(age || '').trim();
+    if (!s) return '';
+    s = s.replace(/^About an?\s+/i, '约1')
+      .replace(/^Less than a\s+/i, '不到1')
+      .replace(/^a few seconds$/i, '几秒')
+      .replace(/\bseconds?\b/gi, '秒')
+      .replace(/\bminutes?\b/gi, '分钟')
+      .replace(/\bhours?\b/gi, '小时')
+      .replace(/\bdays?\b/gi, '天')
+      .replace(/\bweeks?\b/gi, '周')
+      .replace(/\bmonths?\b/gi, '个月')
+      .replace(/\byears?\b/gi, '年')
+      .replace(/(\d)\s*(秒|分钟|小时|天|周|个月|年)/g, '$1$2');
+    return s;
+  }
+  function dockerDetail(c) {
+    var st = String(c.status || '');
+    var up = st.match(/^Up\s+(.+?)(?:\s+\((healthy|unhealthy|health: starting)\))?$/i);
+    if (up) {
+      var txt = '已运行 ' + fmtDockerAge(up[1]);
+      if (up[2]) {
+        var h = up[2].toLowerCase();
+        txt += h === 'healthy' ? ' · 健康' : h === 'unhealthy' ? ' · 异常' : ' · 检查中';
+      }
+      return txt;
+    }
+    var ex = st.match(/^Exited\s*(?:\((\d+)\))?\s*(.*)$/i);
+    if (ex) {
+      var rest = (ex[2] || '').replace(/\s+ago$/i, '').trim();
+      var out = '已停止';
+      if (rest) out += ' ' + fmtDockerAge(rest);
+      if (ex[1]) out += ' · 代码 ' + ex[1];
+      return out;
+    }
+    var rs = st.match(/^Restarting\s*(?:\((\d+)\))?\s*(.*)$/i);
+    if (rs) return '重启中' + (rs[2] ? ' ' + fmtDockerAge(rs[2].replace(/\s+ago$/i, '')) : '') + (rs[1] ? ' · 代码 ' + rs[1] : '');
+    if (/^Created/i.test(st)) return '已创建';
+    if (/^Paused/i.test(st)) return '已暂停';
+    return st || dockerStateLabel(c.state);
+  }
+  function dockerPorts(c) {
+    var raw = String((c && c.ports) || '').trim();
+    var net = String((c && c.network) || '').toLowerCase();
+    if (!raw) {
+      if (net === 'host') {
+        var hp = Array.isArray(c.hostPorts) ? c.hostPorts : [];
+        var tidy = [];
+        for (var j = 0; j < hp.length; j++) tidy.push(String(hp[j] || '').replace(/\/tcp$/i, ''));
+        var pick = '';
+        for (var j = 0; j < hp.length; j++) if (/^26000(?:\/|$)/i.test(String(hp[j]))) { pick = tidy[j]; break; }
+        if (!pick) for (var j = 0; j < hp.length; j++) if (/\/tcp$/i.test(String(hp[j]))) { pick = tidy[j]; break; }
+        if (!pick && tidy.length) pick = tidy[0];
+        if (pick) return { text: 'host ' + pick, none: false, tip: 'host 网络端口：' + hp.join('、') };
+        return { text: 'host 网络', none: false, tip: '使用飞牛主机网络，容器端口直接占用主机端口' };
+      }
+      return { text: '无端口映射', none: true, tip: '没有映射到飞牛主机的端口' };
+    }
+    var parts = raw.split(',');
+    var out = [], seen = {};
+    for (var i = 0; i < parts.length; i++) {
+      var s = parts[i].trim().replace(/\s+/g, ' ');
+      if (!s) continue;
+      var m = s.match(/^(.*?):?([0-9-]+)->([0-9-]+)\/(tcp|udp)$/i);
+      var label;
+      if (m) {
+        var host = String(m[1] || '').trim();
+        var proto = m[4].toLowerCase();
+        if (host === '0.0.0.0' || host === '[::]' || host === '::' || host === '*') host = '';
+        label = (host ? host + ':' : '') + m[2] + '→' + m[3] + (proto === 'tcp' ? '' : '/' + proto);
+      } else if (/^[0-9-]+\/(tcp|udp)$/i.test(s)) {
+        var p2 = s.toLowerCase();
+        label = '仅内部 ' + (p2.endsWith('/tcp') ? p2.slice(0, -4) : p2);
+      } else {
+        label = s;
+      }
+      if (!seen[label]) { seen[label] = 1; out.push(label); }
+    }
+    return out.length ? { text: out.join(' · '), none: false } : { text: '无端口映射', none: true };
+  }
+  function renderDocker(docker) {
+    var list = $('dockerList'), sum = $('dockerSummary');
+    if (!list || !sum) return;
+    lastDockerObj = docker || null;
+    if (!docker || docker.available === false) {
+      sum.textContent = '不可用';
+      sum.className = 'dock-sum';
+      list.innerHTML = '<div class="dock-empty">未检测到 Docker 或无法读取容器状态</div>';
+      return;
+    }
+
+    var la = docker.lastAction;
+    if (la && typeof la.at === 'number') {
+      if (dockerLastActionAt === null) {
+        dockerLastActionAt = la.at;
+      } else if (la.at !== dockerLastActionAt) {
+        dockerLastActionAt = la.at;
+        var matched = dockerPending && Number(dockerPending.code) === Number(la.code);
+        if (matched) {
+          clearTimeout(dockerPendingTimer);
+          dockerPending = null;
+          toast(la.message || (la.ok ? '操作完成' : '操作失败'));
+        } else if (Date.now() - la.at < 20000) {
+          toast(la.message || (la.ok ? '操作完成' : '操作失败'));
+        }
+      }
+    }
+
+    var items = Array.isArray(docker.items) ? docker.items : [];
+    var total = docker.total != null ? docker.total : items.length;
+    var running = docker.running != null ? docker.running : items.filter(function (c) { return String(c.state || '').toLowerCase() === 'running'; }).length;
+    sum.textContent = total ? '运行中 ' + running + ' / 共 ' + total : '暂无容器';
+    sum.className = 'dock-sum' + (running > 0 ? ' ok' : '');
+    if (!items.length) {
+      list.innerHTML = '<div class="dock-empty">暂无 Docker 容器</div>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var c = items[i] || {};
+      var state = String(c.state || '').toLowerCase();
+      var cls = state === 'running' ? 'running' : (state === 'restarting' || state === 'paused' ? 'warn' : 'stopped');
+      var busy = !!(dockerPending && Number(dockerPending.code) === Number(c.id));
+      var hasAction = c.id != null;
+      var shouldStop = state === 'running' || state === 'restarting';
+      var actionHtml = hasAction
+        ? '<span class="dock-act">' + (busy ? '处理中…' : (shouldStop ? '■ 停止' : '▶ 启动')) + '</span>'
+        : '<span class="dock-state">' + esc(dockerStateLabel(state)) + '</span>';
+      var ports = dockerPorts(c);
+      var attrs = hasAction
+        ? ' role="button" tabindex="0" data-code="' + esc(c.id) + '" data-name="' + esc(c.name || '容器') + '" data-state="' + esc(state) + '" aria-label="' + esc((c.name || '容器') + '，' + (shouldStop ? '点击停止' : '点击启动')) + '"'
+        : '';
+      html += '<div class="dock-item ' + cls + (busy ? ' busy' : '') + '"' + attrs + '>' +
+        '<div class="dock-top"><span class="dock-dot"></span><span class="dock-name" title="' + esc(c.image || '') + '">' + esc(c.name || '容器') + '</span>' + actionHtml + '</div>' +
+        '<div class="dock-meta"><span class="dock-ports' + (ports.none ? ' none' : '') + '" title="' + esc((c.name || '容器') + ' 端口：' + (ports.tip || ports.text)) + '">' + esc(ports.text) + '</span>' +
+        '<span class="dock-status" title="' + esc(dockerDetail(c)) + '">· ' + esc(dockerDetail(c)) + '</span></div>' +
+        '</div>';
+    }
+    list.innerHTML = html;
+  }
+  function tempClass(t) { return t == null ? '' : t >= 55 ? ' hot' : t >= 45 ? ' warm' : ''; }
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 3200);
+  }
+  function shortModel(m) {
+    var s = (m || '').replace(/Intel\(R\)|Core\(TM\)|CPU|Processor/gi, '').replace(/\s+/g, ' ').trim();
+    return s.split(' ')[0] || '';
+  }
+
+  function renderMeta(data, state) {
+    var ok = !!(data && data.ok);
+    var enabled = data && data.enabled;
+    var err = data && data.error;
+    var dot = $('dot'), status = $('statusText'), loading = $('loading');
+    var shutting = shutdownAt && (Date.now() - shutdownAt < 120000);
+
+    if (ok) {
+      dot.className = 'dot ok';
+      status.textContent = '在线 · fnOS';
+      $('app').classList.remove('stale');
+      loading.classList.remove('show');
+    } else if (shutting && enabled) {
+      dot.className = 'dot warn';
+      status.textContent = '正在关机 / 已离线…';
+      $('app').classList.toggle('stale', true);
+      loading.classList.remove('show');
+    } else if (enabled) {
+      dot.className = 'dot bad';
+      status.textContent = '离线 · 重连中';
+      $('app').classList.add('stale');
+      if (lastGood) {
+        loading.classList.remove('show');
+      } else {
+        $('loadingTitle').textContent = '正在连接飞牛服务器…';
+        $('loadingTip').textContent = ERR[err] || (state && state.online === false ? '电脑端 PhoneBox 未连接' : '正在等待第一次采样结果');
+        loading.classList.add('show');
+      }
+    } else {
+      dot.className = 'dot';
+      status.textContent = enabled === false ? '监控未启用' : '正在加载…';
+      $('app').classList.add('stale');
+      $('loadingTitle').textContent = '飞牛监控未启用';
+      $('loadingTip').textContent = '请确认 PhoneBox Agent 已更新，且配置中 feiniu.enabled 为 true';
+      loading.classList.add('show');
+    }
+  }
+
+  function renderVolumes(vols) {
+    var box = $('vols');
+    if (!Array.isArray(vols) || vols.length === 0) {
+      box.innerHTML = '<div class="loading-tip">暂无存储卷数据</div>';
+      setText('volSummary', '—');
+      return;
+    }
+    var total = 0, used = 0;
+    for (var s = 0; s < vols.length; s++) {
+      if (vols[s].mount !== '/') { total += vols[s].total || 0; used += vols[s].used || 0; }
+    }
+    setText('volSummary', total > 0 ? '数据卷已用 ' + fmtStorage(used) + ' / ' + fmtStorage(total) : '');
+    var html = '';
+    for (var i = 0; i < vols.length; i++) {
+      var v = vols[i];
+      var pct = clamp(Number(v.pct) || 0, 0, 100);
+      var cls = 'vol' + (pct >= 90 ? ' hot' : pct >= 75 ? ' warn' : '');
+      html += '<div class="' + cls + '">' +
+        '<div class="vtop"><span class="vname">' + esc(v.label || v.mount) + '<em>' + esc(v.mount) + '</em></span>' +
+        '<span class="vmeta">' + fmtStorage(v.used) + ' / ' + fmtStorage(v.total) + ' · 剩余 ' + fmtStorage(v.avail) + ' · <b>' + pct.toFixed(0) + '%</b></span></div>' +
+        '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
+        '</div>';
+    }
+    box.innerHTML = html;
+  }
+
+  function renderDisks(disks) {
+    var box = $('disks');
+    if (!Array.isArray(disks) || disks.length === 0) { box.innerHTML = ''; return; }
+    var html = '';
+    for (var i = 0; i < disks.length && i < 6; i++) {
+      var d = disks[i];
+      var temp = d.temp == null ? '—' : Math.round(d.temp) + '°C';
+      html += '<div class="disk">' +
+        '<span class="dname"><b>' + esc(d.name) + '</b>' + esc(d.model || '磁盘') + '</span>' +
+        '<span class="dsize">' + fmtStorage(d.size) + ' · ' + (d.hdd ? '机械' : 'SSD') + '</span>' +
+        '<span class="dtemp' + tempClass(d.temp) + '">' + temp + '</span>' +
+        '</div>';
+    }
+    box.innerHTML = html;
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function render(data, state) {
+    if (!data) return;
+    if (data.ok) {
+      lastGood = data;
+    } else if (data.enabled === false) {
+      lastGood = null;
+    }
+    renderMeta(data, state || {});
+    var f = (data.ok ? data : lastGood);
+    if (!f) return;
+
+    setText('nasName', f.name || '飞牛服务器');
+    var cpu = f.cpu || {};
+    setText('cpuPct', cpu.pct == null ? '--' : (Math.round(cpu.pct * 10) / 10).toFixed(1));
+    setBar('cpuBar', cpu.pct == null ? 0 : cpu.pct);
+    var mm = shortModel(cpu.model) || '—';
+    if (cpu.cores) mm += ' · ' + cpu.cores + '核';
+    setText('cpuModel', mm);
+    setText('cpuLoad', '负载 ' + (cpu.load1 == null ? '—' : Number(cpu.load1).toFixed(2)));
+
+    var mem = f.mem || {};
+    setText('memPct', (Math.round((Number(mem.pct) || 0) * 10) / 10).toFixed(1));
+    setBar('memBar', mem.pct || 0);
+    setText('memDetail', fmtMem(mem.used) + ' / ' + fmtMem(mem.total));
+    setText('memUsed', '可用 ' + fmtMem(mem.available));
+
+    var t = f.temps || {};
+    setTemp('tCpu', t.cpu); setTemp('tCore', t.coreMax); setTemp('tBoard', t.board); setTemp('tIgpu', t.igpu);
+
+    renderDocker(f.docker);
+
+    var net = f.net || {};
+    setText('netIface', net.iface ? net.iface : '—');
+    setText('rxRate', fmtSpeed(net.rxBps));
+    setText('txRate', fmtSpeed(net.txBps));
+    setText('netTotals', '本次开机累计  ↓ ' + fmtStorage(net.rxTotal) + '   ↑ ' + fmtStorage(net.txTotal));
+
+    renderVolumes(f.volumes);
+    renderDisks(f.disks);
+    tick();
+  }
+
+  function tick() {
+    var now = new Date();
+    setText('clock', pad(now.getHours()) + ':' + pad(now.getMinutes()));
+    if (lastGood) {
+      var elapsed = lastGood.at ? Math.max(0, (Date.now() - lastGood.at) / 1000) : 0;
+      setText('uptime', fmtUptime((lastGood.uptimeSec || 0) + elapsed));
+      setText('bootAt', fmtBoot(lastGood.bootAt));
+    }
+  }
+
+  $('powerBtn').addEventListener('click', function () {
+    if ($('powerBtn').disabled) return;
+    $('modal').classList.remove('hidden');
+  });
+  $('cancelBtn').addEventListener('click', function () {
+    $('modal').classList.add('hidden');
+  });
+  $('modal').addEventListener('click', function (e) {
+    if (e.target === $('modal')) $('modal').classList.add('hidden');
+  });
+  $('confirmBtn').addEventListener('click', function () {
+    $('modal').classList.add('hidden');
+    if (!window.phonebox || typeof window.phonebox.run !== 'function') {
+      toast('无法发送：当前 PhoneBox 版本不支持运行快捷键');
+      return;
+    }
+    try {
+      window.phonebox.run('feiniu-shutdown');
+      shutdownAt = Date.now();
+      $('powerBtn').disabled = true;
+      toast('已发送关机指令，飞牛正在关机…');
+      setTimeout(function () { $('powerBtn').disabled = false; }, 30000);
+    } catch (e) {
+      toast('发送失败：' + (e && e.message ? e.message : '未知错误'));
+    }
+  });
+
+  function openDockerConfirm(code, name, shouldStop) {
+    if (dockerPending) { toast('请等待上一个容器操作完成'); return; }
+    dockerPendingChoice = { code: Number(code), name: name || '容器', action: shouldStop ? 'stop' : 'start' };
+    $('dockerTitle').textContent = (shouldStop ? '停止容器 ' : '启动容器 ') + (name || '容器') + '？';
+    $('dockerText').innerHTML = shouldStop
+      ? '将向飞牛发送 docker stop 指令，容器内的服务会暂时中断，之后可以再点按启动。<br><span class="warnline">停止后依赖该容器的服务将不可用。</span>'
+      : '将向飞牛发送 docker start 指令，启动需要几秒钟，完成后卡片状态会自动更新。';
+    var btn = $('dockerConfirmBtn');
+    btn.textContent = shouldStop ? '确认停止' : '确认启动';
+    btn.className = 'btn ' + (shouldStop ? 'danger' : 'primary');
+    $('dockerDialog').className = 'dialog' + (shouldStop ? '' : ' start');
+    $('dockerModal').classList.remove('hidden');
+  }
+
+  function closeDockerModal() {
+    $('dockerModal').classList.add('hidden');
+    dockerPendingChoice = null;
+  }
+
+  $('dockerCancelBtn').addEventListener('click', closeDockerModal);
+  $('dockerModal').addEventListener('click', function (e) {
+    if (e.target === $('dockerModal')) closeDockerModal();
+  });
+  $('dockerConfirmBtn').addEventListener('click', function () {
+    var choice = dockerPendingChoice;
+    $('dockerModal').classList.add('hidden');
+    dockerPendingChoice = null;
+    if (!choice || !isFinite(choice.code) || choice.code <= 0) return;
+    if (dockerPending) { toast('请等待上一个容器操作完成'); return; }
+    if (!window.phonebox || typeof window.phonebox.run !== 'function') {
+      toast('无法发送：当前 PhoneBox 版本不支持运行快捷键');
+      return;
+    }
+    var value = choice.code * 10 + (choice.action === 'stop' ? 2 : 1);
+    try {
+      window.phonebox.run('feiniu-shutdown', value);
+      dockerPending = { code: choice.code, action: choice.action, name: choice.name };
+      clearTimeout(dockerPendingTimer);
+      dockerPendingTimer = setTimeout(function () {
+        if (dockerPending && dockerPending.code === choice.code) {
+          dockerPending = null;
+          toast('操作超时，请检查飞牛状态');
+          renderDocker(lastDockerObj);
+        }
+      }, 20000);
+      toast('正在' + (choice.action === 'stop' ? '停止 ' : '启动 ') + choice.name + '…');
+      renderDocker(lastDockerObj);
+    } catch (e) {
+      toast('发送失败：' + (e && e.message ? e.message : '未知错误'));
+    }
+  });
+
+  $('dockerList').addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('.dock-item') : null;
+    if (!el || el.classList.contains('busy') || !el.hasAttribute('data-code')) return;
+    var code = Number(el.getAttribute('data-code'));
+    if (!isFinite(code) || code <= 0) return;
+    var state = String(el.getAttribute('data-state') || '').toLowerCase();
+    openDockerConfirm(code, el.getAttribute('data-name') || '容器', state === 'running' || state === 'restarting');
+  });
+  $('dockerList').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var el = e.target && e.target.closest ? e.target.closest('.dock-item') : null;
+    if (!el) return;
+    e.preventDefault();
+    el.click();
+  });
+
+  setInterval(tick, 1000);
+  tick();
+
+  if (window.phonebox && typeof window.phonebox.on === 'function') {
+    window.phonebox.on('state', function (state) {
+      if (!state) return;
+      var f = state.feiniu;
+      lastEnabled = f ? f.enabled : null;
+      render(f || { enabled: false }, state);
+    });
+    if (window.phonebox.data && window.phonebox.data.state) {
+      var st = window.phonebox.data.state;
+      render(st.feiniu || { enabled: false }, st);
+    }
+  } else {
+    $('loadingTitle').textContent = '等待 PhoneBox 数据';
+    $('loadingTip').textContent = '请把这个页面作为 Custom HTML 组件加入 PhoneBox 页面';
+    $('loading').classList.add('show');
+  }
+})();
+</script>
+</body>
+</html>
