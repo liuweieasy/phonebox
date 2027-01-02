@@ -198,6 +198,11 @@ const newListenOutput = () => {
     if old_ctx not in s:
         raise SystemExit("controls.js 中找不到 AudioContext 构造代码")
     s = s.replace(old_ctx, new_ctx, 1)
+    old_start = "  listenPlayer.ctl = own; listenPlayer.context = mine; listenPlayer.ready = false; listenPlayer.silence = false;"
+    new_start = old_start + "\n  listenPlayer.lead = 0.18; listenPlayer.underruns = 0; listenPlayer.next = 0;"
+    if old_start not in s:
+        raise SystemExit("controls.js 中找不到听音启动初始化代码")
+    s = s.replace(old_start, new_start, 1)
     open(p, "w", encoding="utf-8", newline="").write(s)
     print("listen perf patched (v2 jitter):", p)
 
