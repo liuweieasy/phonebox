@@ -492,7 +492,8 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
 
     public async IAsyncEnumerable<DeckAudioPacket> Listen(string? device, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
-        var queue = Channel.CreateBounded<DeckAudioPacket>(new BoundedChannelOptions(12) { FullMode = BoundedChannelFullMode.DropOldest });
+        // 48 包 × 10 ms ≈ 480 ms 余量：Wi-Fi 短暂拥塞或 write 阻塞时不急着丢采集包，避免听感上出现跳字
+        var queue = Channel.CreateBounded<DeckAudioPacket>(new BoundedChannelOptions(48) { FullMode = BoundedChannelFullMode.DropOldest });
         // The default output is looked up once, here, and given to the recorder: the one compared later (moved, below) is
         // the one captured, even when the default changes in between
         using var output = string.IsNullOrEmpty(device) ? DefaultOutput() : OutputToListen(device);

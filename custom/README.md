@@ -101,3 +101,13 @@ python custom/android/sign_build.py --orig 官方.apk --build 解包目录 --out
 - 手机端：`custom/android/patch_assets.py` 新增 `patch_listen_perf()`：请求 `/controls/listen?...&compact=1`；把 PCM 小包按约 50 ms 合并后用 `Uint8Array`/`Int16Array`/`Float32Array` 直接拷贝解码，每 50 ms 只创建一个 AudioBufferSource。老版本 Agent 不认识 `compact=1` 时会忽略该参数，手机端合并逻辑仍兼容原 48 kHz float32 流。
 - 真机实测（小米3，100 Hz ticks / 单核占比）：空闲约 19.6%；收听并播放 440 Hz 测试音时约 32.6%（新增开销约 13% 单核）。优化前同机同类测试约 77% 单核（线程采样峰值 148%，未优化原版约 299%）。流实测 20.3 包/秒、6400 字符/包、约 150 KB/s，原为 100 包/秒、5120 字符/包、约 512 KB/s。
 - 备份：Agent `PhoneBoxAgent.exe.before-listencompact-20270102.bak`；APK `PhoneBox-0.13.11-mi3-signed.apk`（5,062,924 字节）；手机端原始 controls.js 备份 `apk_work/build_apk/assets/www/widgets/controls.js.before-listenperf-20270102.bak`。注意：只升级手机 APK 不会失效；若升级官方 Windows Agent 覆盖了 exe，需要把 `ListenCompact.cs`、`ControlDeck.cs` 的 `compact` 参数和 `Program.cs` 的 `compact=1` 读取重新合入并重编译，否则流会回到 48 kHz float32（手机仍可播放，但卡顿会回来）。
+
+
+## 七、小米3 听电脑声音防卡 v2（2027-01-02，pb-listen-jitter-v2）
+
+- 背景：v1 把流降到 24k/16bit/50ms 后 CPU 已降下来，但小米3 通过 Wi-Fi 收听仍会明显断音/卡顿。原因是手机端每个 50ms 包只提前 60ms 排程，Wi-Fi 抖动或旧机主线程一次超过 60ms 的停顿就会让下一包错过播放时刻；同时 WebAudio 默认低延迟输出，抗欠载能力弱。
+- Windows Agent：`ListenCompact.cs` 改为 **100ms 一包**（2400 帧，24000Hz / 2 声道 / 16bit PCM；约 10 包/秒、12800 字符 base64/包、约 150KB/s）；`ControlDeck.Native.cs` 的 WASAPI 回环采集队列从 12 包（约 120ms）加大到 48 包（约 480ms），避免向手机写流短暂阻塞时丢采集包。`Program.cs` 的 `compact=1` 接口保持兼容。
+- 手机端：`custom/android/patch_assets.py` 的 `patch_listen_perf()` 升级为 `pb-listen-jitter-v2`：向 Agent 请求 `&compact=1`；WebAudio 固定 `latencyHint: 'playback'`（不支持时回退默认构造）；每段 PCM 排程前预留 **0.18 秒**抖动缓冲，检测到欠载时自动加 0.07 秒（最多 0.6 秒）；积压超过 1.2 秒才丢包。合并阈值仍保持 50ms，因此新 Agent 的 100ms 包一包一播，旧 Agent 的 50ms/10ms 流也兼容。
+- 电脑端实测：`/api/controls/listen?widget=audio/audio-listen&compact=1` 输出约 10.3 包/秒、12800 字符/包、格式 `24000/2/16/Pcm`、约 152KB/s。
+- 配置：`config.json` 中 `audio/audio-listen` 小组件的 `autoResume` 设为 `true`（备份 `config.json.before-audio-autoresume-20270102.bak`），Wi-Fi 短暂断流后会自动重连；`keepPlaying` 保持 `true`。
+- 文件与回滚：新 Agent 已替换 `%LOCALAPPDATA%\PhoneBox\app\PhoneBoxAgent.exe`（备份 `PhoneBoxAgent.exe.before-listenjitter-20270102.bak`）；新 APK 为 `D:\dev\phonebox\小米3改造\apk_work\PhoneBox-0.13.11-mi3-signed.apk`（5,063,456 字节，备份 `PhoneBox-0.13.11-mi3-signed.before-listenjitter-20270102.apk`）。**手机端尚未安装新 APK（当前 USB 仅充电、无数据 ADB），需用带数据的 USB 线 `adb install -r` 覆盖安装后，v2 的防卡缓冲才生效。** 旧手机端也可播 100ms 包（会立即 flush），但仍有 60ms 排程余量不足的问题。

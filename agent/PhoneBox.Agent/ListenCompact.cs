@@ -5,8 +5,9 @@ namespace PhoneBox.Agent;
 /// <summary>
 /// 给旧手机（小米3 / Android 7 / WebView 88）用的“轻量听音”转换器。
 /// Windows 回环默认给 48 kHz 立体声 float32、10 ms 一包；旧手机每秒解析 100 包 5 KB JSON 会拖慢 UI。
-/// 这里在电脑端把 48 kHz float32 立体声降成 24 kHz 16-bit PCM 立体声，并合并成 50 ms 一包
-/// （约 1/4 流量、1/5 包数）。只有手机请求带 compact=1 时才启用，其他客户端保持原格式。
+/// 这里在电脑端把 48 kHz float32 立体声降成 24 kHz 16-bit PCM 立体声，并合并成 100 ms 一包
+/// （约 1/4 流量、1/10 包数；手机端再配合抖动缓冲避免 Wi-Fi 小卡顿直接断音）。
+/// 只有手机请求带 compact=1 时才启用，其他客户端保持原格式。
 /// </summary>
 internal sealed class ListenCompactor
 {
@@ -14,7 +15,7 @@ internal sealed class ListenCompactor
     public const int OutChannels = 2;
     public const int OutBits = 16;
     private const int InRate = 48000;
-    private const int FramesPerChunk = OutRate / 20; // 50 ms = 1200 frames
+    private const int FramesPerChunk = OutRate / 10; // 100 ms = 2400 frames
     private const int ChunkBytes = FramesPerChunk * OutChannels * 2;
     private readonly byte[] _out = new byte[ChunkBytes];
     private int _outPos;

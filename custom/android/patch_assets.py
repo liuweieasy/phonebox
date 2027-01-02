@@ -71,18 +71,22 @@ def patch_media_card(www):
 
 
 def patch_listen_perf(www):
-    """小米3（WebView 88）听电脑声音性能补丁：向 Agent 请求 compact=1（24k/16bit/50ms 包），
-    手机端 50ms 合并 + typed array 解码，避免每秒 100 个 5KB 小包 + 逐样本 DataView 解码拖垮 UI。"""
+    """小米3（WebView 88）听电脑声音防卡补丁（pb-listen-jitter-v2）：
+    向 Agent 请求 compact=1（24k/16bit/100ms 包），手机端合并 + typed array 解码，
+    WebAudio 固定用 playback 缓冲，并增加自适应抖动缓冲（初始 0.18s，欠载最多加到 0.6s），
+    避免 Wi-Fi 抖动或旧机主线程偶发卡顿造成断音。"""
     p = os.path.join(www, "widgets", "controls.js")
     s = open(p, encoding="utf-8").read()
-    if "const flushPcmBatch" in s and "&compact=1" in s:
+    if "pb-listen-jitter-v2" in s:
         return
+    if "const flushPcmBatch" in s:
+        raise SystemExit("检测到旧版听音补丁，请从原版 installed_apk 重新生成干净的 build_apk 后再打补丁")
 
     old_fetch = "    const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key), { headers: PANEL_HEADERS, signal: own.signal });"
     new_fetch = "    const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key) + '&compact=1', { headers: PANEL_HEADERS, signal: own.signal });"
 
     anchor_reader = "    const reader = response.body.getReader(), decoder = new TextDecoder(); let text = '';\n"
-    add_reader = anchor_reader + """    // 定制（小米3 性能）：把 10ms 的 PCM 小包合并成约 50ms 再解码播放，用 typed array 直接拷贝，
+    add_reader = anchor_reader + """    // 定制（pb-listen-jitter-v2）：把 PCM 小包合并成约 50–100ms 再解码播放，用 typed array 直接拷贝，
     // 避免旧 WebView 每秒创建上百个 AudioBuffer/Source 卡住主线程。
     let pcmPending = null;
     const flushPcmBatch = (out) => {
@@ -114,8 +118,16 @@ def patch_listen_perf(www):
         }
       }
       const source = out.createBufferSource(); source.buffer = buffer; source.connect(out.destination);
+      // 定制（pb-listen-jitter-v2）：预留约 0.18s 抖动缓冲，吸收 Wi-Fi 抖动和旧机主线程卡顿；
+      // 一旦欠载则自适应加大 0.07s（最多 0.6s），避免每隔几十毫秒断一下。
       let next = listenPlayer.next;
-      if (next < out.currentTime) next = out.currentTime + 0.06;
+      const now = out.currentTime;
+      if (!(next > 0)) next = now + Math.max(0.18, listenPlayer.lead || 0.18);
+      else if (next < now + 0.01) {
+        listenPlayer.lead = Math.min(0.6, (listenPlayer.lead || 0.18) + 0.07);
+        next = now + listenPlayer.lead;
+        listenPlayer.underruns = (listenPlayer.underruns || 0) + 1;
+      }
       source.start(next); listenPlayer.next = next + buffer.duration;
     };
 
@@ -157,23 +169,37 @@ def patch_listen_perf(www):
     if (listenPlayer.ctl === own && listenPlayer.context && pcmPending) flushPcmBatch(listenPlayer.context);
   } catch (e) { if (!own.signal.aborted && !listenPlayer.again) fail(e); }"""
 
-    if old_fetch in s:
-        s = s.replace(old_fetch, new_fetch, 1)
-    elif "&compact=1" not in s:
-        raise SystemExit("controls.js 中找不到 listen fetch 代码，可能上游已改版")
-    if "const flushPcmBatch" not in s:
-        if s.count(anchor_reader) != 1:
-            raise SystemExit("controls.js 中找不到 reader 代码位置")
-        s = s.replace(anchor_reader, add_reader, 1)
-        if old_decode not in s:
-            raise SystemExit("controls.js 中找不到原版解码播放代码，可能上游已改版")
-        s = s.replace(old_decode, new_decode, 1)
-        if old_tail not in s:
-            raise SystemExit("controls.js 中找不到 listening 循环结尾代码")
-        s = s.replace(old_tail, new_tail, 1)
-    open(p, "w", encoding="utf-8", newline="").write(s)
-    print("listen perf patched:", p)
+    old_high_water = "        if (listenPlayer.next > out.currentTime + 0.5) continue;"
+    new_high_water = "        // 定制（pb-listen-jitter-v2）：积压超过 1.2 秒才丢包，避免 Wi-Fi 短暂突发后误丢刚到的音频。\n        if (listenPlayer.next > out.currentTime + 1.2) continue;"
 
+    old_ctx = "const newListenOutput = () => new (window.AudioContext || window.webkitAudioContext)(callLink ? { latencyHint: 'playback' } : undefined);"
+    new_ctx = """// 定制（pb-listen-jitter-v2）：固定用 playback 模式，让旧机音频输出缓冲更大、减少爆音/断音；
+// 不支持 latencyHint 的老 WebView 回退到默认构造。
+const newListenOutput = () => {
+  const A = window.AudioContext || window.webkitAudioContext;
+  try { return new A({ latencyHint: 'playback' }); } catch (_) { return new A(); }
+};"""
+
+    if old_fetch not in s:
+        raise SystemExit("controls.js 中找不到 listen fetch 代码，可能上游已改版")
+    s = s.replace(old_fetch, new_fetch, 1)
+    if s.count(anchor_reader) != 1:
+        raise SystemExit("controls.js 中找不到 reader 代码位置")
+    s = s.replace(anchor_reader, add_reader, 1)
+    if old_decode not in s:
+        raise SystemExit("controls.js 中找不到原版解码播放代码，可能上游已改版")
+    s = s.replace(old_decode, new_decode, 1)
+    if old_tail not in s:
+        raise SystemExit("controls.js 中找不到 listening 循环结尾代码")
+    s = s.replace(old_tail, new_tail, 1)
+    if old_high_water not in s:
+        raise SystemExit("controls.js 中找不到高水位丢包判断")
+    s = s.replace(old_high_water, new_high_water, 1)
+    if old_ctx not in s:
+        raise SystemExit("controls.js 中找不到 AudioContext 构造代码")
+    s = s.replace(old_ctx, new_ctx, 1)
+    open(p, "w", encoding="utf-8", newline="").write(s)
+    print("listen perf patched (v2 jitter):", p)
 
 def main():
     if len(sys.argv) < 2:
